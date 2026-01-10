@@ -36,18 +36,6 @@ export async function login(data: { mobile: string; otp: string }) {
   return sendAction({ action: 'login', ...data });
 }
 
-export async function getStates() {
-  return sendAction({ action: 'get_state' });
-}
-
-export async function getDistricts(state_id: string) {
-  return sendAction({ action: 'get_district', state_id });
-}
-
-export async function getTehshil(district_id: string) {
-  return sendAction({ action: 'get_tehshil', district_id });
-}
-
 export async function redeemRequest(data: { name: string; mobile: string; upiid: string; points: string }) {
   return sendAction({ action: 'redeem_request', ...data });
 }
@@ -64,9 +52,6 @@ export default {
   sendAction,
   register,
   login,
-  getStates,
-  getDistricts,
-  getTehshil,
   redeemRequest,
   fetchData,
   qrScan,

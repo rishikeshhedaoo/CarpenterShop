@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
 import { getSession, loadSession } from './session';
@@ -24,13 +23,8 @@ type UserData = {
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -87,7 +81,7 @@ export default function ProfileScreen() {
       {/* Header */}
       <LinearGradient colors={["#edb464", "#E78600"]} style={styles.header}>
         <View style={styles.headerInner}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBack}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Profile</Text>
@@ -144,7 +138,7 @@ export default function ProfileScreen() {
 
           {/* Footer */}
           <View style={styles.footerWrap}>
-            <Text style={styles.footer}>Carpenter's Shop</Text>
+            <Text style={styles.footer}>Carpenter&apos;s Shop</Text>
           </View>
         </ScrollView>
       )}

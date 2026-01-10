@@ -1,22 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { Animated, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PaymentSuccess() {
   const router = useRouter();
-  const navigation = useNavigation();
   const scale = useRef(new Animated.Value(0.8)).current;
   const ring = useRef(new Animated.Value(1)).current;
 
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-
   useEffect(() => {
-    // Play the animations only once on mount
     Animated.sequence([
       Animated.timing(scale, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.timing(scale, { toValue: 0.98, duration: 400, useNativeDriver: true }),
@@ -31,7 +25,7 @@ export default function PaymentSuccess() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar backgroundColor="#E78600" barStyle="light-content" />
-      <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.header}>
+      <LinearGradient colors={["#edb464","#E78600"]} style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backWrap}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </TouchableOpacity>

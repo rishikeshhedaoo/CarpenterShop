@@ -1,31 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-
-// Minimal local session helper to avoid the missing './session' module error.
-// Replace with your real session storage (AsyncStorage/SecureStore) as needed.
-const setSession = (session: { mobile: string }) => {
-  // no-op for now; persist session here if desired
-  // e.g. AsyncStorage.setItem('session', JSON.stringify(session));
-};
+import { setSession } from './session';
 
 export default function OtpScreen() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const router = useRouter();
-  const { mobile } = useLocalSearchParams();
-  const navigation = useNavigation();
+  const { mobile, otp: otpParam } = useLocalSearchParams();
   const inputs = useRef<TextInput[]>([]);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
 
   const handleOtpChange = (value: string, index: number) => {
     if (value.length > 1) return;
@@ -56,6 +43,32 @@ export default function OtpScreen() {
       }
     }
   };
+
+  // If OTP was passed via URL (from registration response), autofill and verify
+  useEffect(() => {
+    if (!otpParam) return;
+    const code = String(otpParam).slice(0, 6);
+    if (!code) return;
+    const arr = code.split('');
+    while (arr.length < 6) arr.push('');
+    setOtp(arr);
+
+    if (code.length === 6) {
+      // small delay to let inputs render
+      const t = setTimeout(() => {
+        (async () => {
+          try {
+            await api.login({ mobile: String(mobile || ''), otp: code });
+            setSession({ mobile: String(mobile || '') });
+            router.replace('/');
+          } catch (err: any) {
+            showToast('Auto verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
+          }
+        })();
+      }, 350);
+      return () => clearTimeout(t);
+    }
+  }, [otpParam, mobile, router]);
 
   const handleResend = () => {
     // Resend OTP logic

@@ -1,23 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useLayoutEffect } from 'react';
-import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
 
 export default function RedeemScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
-
-  useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-  const [name, setName] = React.useState('');
-  const [mobile, setMobile] = React.useState('');
-  const [upi, setUpi] = React.useState('');
-  const [loading, setLoading] = React.useState(false);
+  const [name, setName] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [upi, setUpi] = useState('');
+  const [loading, setLoading] = useState(false);
   const coinsToRedeem = 100;
 
   const handleRedeem = async () => {

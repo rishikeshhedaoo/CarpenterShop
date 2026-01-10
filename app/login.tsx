@@ -1,49 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { CommonActions, useNavigation as useNav, useNavigation } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-// Minimal in-file session helper to avoid missing module; replace with a proper persistent store if needed
-type Session = { mobile: string };
-const _sessionStore: { current?: Session } = {};
-const setSession = (session: Session) => {
-  _sessionStore.current = session;
-};
-// ...existing code...
+import { setSession } from './session';
 
 export default function LoginScreen() {
   const [phone, setPhone] = useState('');
-  const navigation = useNavigation();
-  const router = useRouter();
-
-  const nav = useNav();
-
-  useEffect(() => {
-    const parent = nav.getParent?.();
-    if (!parent) return;
-    try {
-      const state = parent.getState?.();
-      const routes = state?.routes ?? [];
-      if ((routes?.length ?? 0) <= 1) return; // already root-only
-      parent.dispatch(
-        CommonActions.reset({ index: 0, routes: [{ name: 'login' }] }) as any
-      );
-    } catch (e) {
-      // ignore
-    }
-  }, [nav]);
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
-
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
 
   const handleLogin = async () => {
     if (loading) return;
@@ -63,17 +32,34 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      // Check mobile number from API
-      const res = await api.fetchData(phone.trim());
-      if (!res || (res.error && res.error !== 'ok')) {
-        showToast('Mobile number not found', 'error');
+      // Request login (trigger OTP). If API returns otp or requires verification,
+      // navigate to OTP screen. If API returns a session/token, sign in immediately.
+      const res = await api.login({ mobile: phone.trim(), otp: '' });
+      console.log('login response', res);
+
+      const resOtp = res?.otp ?? res?.data?.otp ?? res?.otp_code ?? res?.data?.otp_code ?? res?.otpCode ?? res?.data?.otpCode ?? null;
+      const token = res?.token ?? res?.data?.token ?? res?.auth_token ?? res?.data?.auth_token ?? null;
+      const ok = res?.status === 'success' || res?.success === true || (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (token) {
+        // Logged in directly
+        await setSession({ mobile: phone.trim() });
+        showToast(res?.message || 'Login successful', 'success');
+        router.replace('/');
         return;
       }
-      
-      // If valid, save session and navigate to index
-      setSession({ mobile: phone });
-      showToast('Login successful', 'success');
-      router.replace('/');
+
+      if (resOtp || ok) {
+        showToast(res?.message || 'OTP sent', 'success');
+        if (resOtp) {
+          router.push(`/otp?mobile=${encodeURIComponent(phone.trim())}&otp=${encodeURIComponent(String(resOtp))}`);
+        } else {
+          router.push(`/otp?mobile=${encodeURIComponent(phone.trim())}`);
+        }
+        return;
+      }
+
+      showToast(res?.message || 'Login failed', 'error');
     } catch (err: any) {
       showToast('Failed to validate mobile: ' + (err?.message || 'Unknown error'), 'error');
     } finally {

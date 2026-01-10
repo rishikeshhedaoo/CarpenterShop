@@ -1,31 +1,46 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useLayoutEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-// ...existing code...
 
 export default function SignupScreen() {
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [stateVal, setStateVal] = useState('');
   const [district, setDistrict] = useState('');
   const [tehshil, setTehshil] = useState('');
   const [city, setCity] = useState('');
+  
   const [loading, setLoading] = useState(false);
-  const navigation = useNavigation();
   const router = useRouter();
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
+  // Modal-related state and handlers (added to fix undefined identifiers)
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalTitle, setModalTitle] = useState('');
+  const [modalItems, setModalItems] = useState<any[]>([]);
+  const [loadingStates, setLoadingStates] = useState(false);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [loadingTehshil, setLoadingTehshil] = useState(false);
+
+  const selectState = (s: any) => {
+    setStateVal(s?.name ?? String(s));
+    setModalVisible(false);
+  };
+  const selectDistrict = (d: any) => {
+    setDistrict(d?.name ?? String(d));
+    setModalVisible(false);
+  };
+  const selectTehshil = (t: any) => {
+    setTehshil(t?.name ?? String(t));
+    setModalVisible(false);
+  };
+
+  
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -45,6 +60,17 @@ export default function SignupScreen() {
           </Text>
 
           <View style={styles.inputRow}>
+            <View style={styles.inputIcon}><Ionicons name="person" size={20} color="#A46A2C" /></View>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Full Name"
+              placeholderTextColor="#AFAFAF"
+              style={styles.input}
+            />
+          </View>
+
+          <View style={styles.inputRow}>
             <View style={styles.inputIcon}><Ionicons name="call" size={20} color="#A46A2C" /></View>
             <TextInput
               value={phone}
@@ -57,59 +83,45 @@ export default function SignupScreen() {
           </View>
 
           <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="key" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Password"
-              placeholderTextColor="#AFAFAF"
-              secureTextEntry
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="person" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Full Name"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.inputRow}>
             <View style={styles.inputIcon}><Ionicons name="location" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={stateVal}
-              onChangeText={setStateVal}
-              placeholder="State"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TextInput
+                value={stateVal}
+                onChangeText={setStateVal}
+                placeholder="State"
+                placeholderTextColor="#AFAFAF"
+                style={[styles.input, { paddingLeft: 0 }]}
+              />
+              <Text style={styles.arrow}>▼</Text>
+            </View>
           </View>
 
           <View style={styles.inputRow}>
             <View style={styles.inputIcon}><Ionicons name="location-outline" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={district}
-              onChangeText={setDistrict}
-              placeholder="District"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TextInput
+                value={district}
+                onChangeText={setDistrict}
+                placeholder="District"
+                placeholderTextColor="#AFAFAF"
+                style={[styles.input, { paddingLeft: 0 }]}
+              />
+              <Text style={styles.arrow}>▼</Text>
+            </View>
           </View>
 
           <View style={styles.inputRow}>
             <View style={styles.inputIcon}><Ionicons name="business" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={tehshil}
-              onChangeText={setTehshil}
-              placeholder="Tehshil"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
+            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TextInput
+                value={tehshil}
+                onChangeText={setTehshil}
+                placeholder="Tehshil"
+                placeholderTextColor="#AFAFAF"
+                style={[styles.input, { paddingLeft: 0 }]}
+              />
+              <Text style={styles.arrow}>▼</Text>
+            </View>
           </View>
 
           <View style={styles.inputRow}>
@@ -132,7 +144,7 @@ export default function SignupScreen() {
               if (!name) return showToast('Enter your full name', 'info');
               setLoading(true);
               try {
-                await api.register({
+                const res = await api.register({
                   name,
                   mobile: String(phone),
                   state: stateVal,
@@ -141,7 +153,25 @@ export default function SignupScreen() {
                   city,
                   otp: '',
                 });
-                router.push(`/otp?mobile=${encodeURIComponent(phone)}`);
+
+                console.log('register response', res);
+
+                // Try to extract OTP from common response shapes
+                const resOtp = res?.otp ?? res?.data?.otp ?? res?.otp_code ?? res?.data?.otp_code ?? res?.otpCode ?? res?.data?.otpCode ?? null;
+
+                const ok = res?.status === 'success' || res?.success === true || (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+                if (ok) {
+                  showToast(res?.message || 'Registration successful — OTP sent', 'success');
+                  // If API returned OTP, include it so OTP screen can autofill
+                  if (resOtp) {
+                    router.push(`/otp?mobile=${encodeURIComponent(phone)}&otp=${encodeURIComponent(String(resOtp))}`);
+                  } else {
+                    router.push(`/otp?mobile=${encodeURIComponent(phone)}`);
+                  }
+                } else {
+                  showToast(res?.message || 'Registration failed', 'error');
+                }
               } catch (err: any) {
                 showToast('Registration failed: ' + (err?.message || 'Unable to register'), 'error');
               } finally {
@@ -154,6 +184,38 @@ export default function SignupScreen() {
               <Text style={styles.ctaText}>{loading ? 'Registering...' : 'Register'}</Text>
             </LinearGradient>
           </TouchableOpacity>
+
+          <Modal visible={modalVisible} transparent animationType="slide">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalTitle}>{modalTitle}</Text>
+                {(modalTitle.includes('State') && loadingStates) || (modalTitle.includes('District') && loadingDistricts) || (modalTitle.includes('Tehshil') && loadingTehshil) ? (
+                  <ActivityIndicator size="large" color="#E78600" style={{ marginVertical: 16 }} />
+                ) : (
+                  <FlatList
+                    data={modalItems}
+                    keyExtractor={(it) => String(it?.id ?? it?.name ?? it)}
+                    renderItem={({ item }) => (
+                      <TouchableOpacity
+                        style={styles.modalItem}
+                        onPress={() => {
+                          if (modalTitle.includes('State')) selectState(item);
+                          else if (modalTitle.includes('District')) selectDistrict(item);
+                          else if (modalTitle.includes('Tehshil')) selectTehshil(item);
+                        }}
+                      >
+                        <Text style={styles.modalItemText}>{item?.name ?? String(item)}</Text>
+                      </TouchableOpacity>
+                    )}
+                    ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: '#eee' }} />}
+                  />
+                )}
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalClose}>
+                  <Text style={{ color: '#8B3F00', fontWeight: '700' }}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
 
           <View style={styles.rowSmall}>
             <Text style={styles.small}>Already have account? </Text>
@@ -243,4 +305,11 @@ const styles = StyleSheet.create({
   small: { color: '#666' },
   link: { color: '#8B3F00', fontWeight: '600' },
   footer: { textAlign: 'center', marginTop: 26, color: '#888' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalContent: { maxHeight: '60%', backgroundColor: '#fff', borderTopLeftRadius: 12, borderTopRightRadius: 12, padding: 12 },
+  modalTitle: { fontSize: 16, fontWeight: '700', color: '#8B3F00', marginBottom: 8 },
+  modalItem: { paddingVertical: 12, paddingHorizontal: 8 },
+  modalItemText: { fontSize: 16, color: '#333' },
+  modalClose: { padding: 12, alignItems: 'center' },
+  arrow: { fontSize: 20, color: '#8B3F00', fontWeight: '700', marginLeft: 8 },
 });
