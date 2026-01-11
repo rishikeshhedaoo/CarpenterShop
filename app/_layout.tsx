@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastContainer } from '../components/toast';
 import { loadSession } from './session';
 
 export default function RootLayout() {
@@ -22,7 +23,7 @@ export default function RootLayout() {
       }
     };
     checkSession();
-  }, []);
+  }, [segments]); // Re-check on segment change
 
   useEffect(() => {
     if (!isReady) return;
@@ -57,6 +58,7 @@ export default function RootLayout() {
         <Stack.Screen name="terms" />
         <Stack.Screen name="privacy" />
       </Stack>
+      <ToastContainer />
     </SafeAreaProvider>
   );
 }

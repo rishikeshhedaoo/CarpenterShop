@@ -48,6 +48,18 @@ export async function qrScan(data: { userid: string; code: string }) {
   return sendAction({ action: 'qr_scan', ...data });
 }
 
+export async function getStates() {
+  return sendAction({ action: 'get_state' });
+}
+
+export async function getDistricts(stateId: string) {
+  return sendAction({ action: 'get_district', state_id: stateId });
+}
+
+export async function getTehsils(districtId: string) {
+  return sendAction({ action: 'get_tehshil', district_id: districtId });
+}
+
 export default {
   sendAction,
   register,
@@ -55,4 +67,7 @@ export default {
   redeemRequest,
   fetchData,
   qrScan,
+  getStates,
+  getDistricts,
+  getTehsils,
 };

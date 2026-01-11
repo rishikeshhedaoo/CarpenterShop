@@ -2,45 +2,182 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
 
+type LocationItem = { id: string; name: string };
+
 export default function SignupScreen() {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
-  const [stateVal, setStateVal] = useState('');
-  const [district, setDistrict] = useState('');
-  const [tehshil, setTehshil] = useState('');
   const [city, setCity] = useState('');
-  
+
+  // Store both ID and name for state/district/tehsil
+  const [selectedState, setSelectedState] = useState<LocationItem | null>(null);
+  const [selectedDistrict, setSelectedDistrict] = useState<LocationItem | null>(null);
+  const [selectedTehsil, setSelectedTehsil] = useState<LocationItem | null>(null);
+
+  // Data lists
+  const [states, setStates] = useState<LocationItem[]>([]);
+  const [districts, setDistricts] = useState<LocationItem[]>([]);
+  const [tehsils, setTehsils] = useState<LocationItem[]>([]);
+
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  // Modal-related state and handlers (added to fix undefined identifiers)
+  // Modal-related state
   const [modalVisible, setModalVisible] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
-  const [modalItems, setModalItems] = useState<any[]>([]);
-  const [loadingStates, setLoadingStates] = useState(false);
-  const [loadingDistricts, setLoadingDistricts] = useState(false);
-  const [loadingTehshil, setLoadingTehshil] = useState(false);
+  const [modalItems, setModalItems] = useState<LocationItem[]>([]);
+  const [loadingModal, setLoadingModal] = useState(false);
 
-  const selectState = (s: any) => {
-    setStateVal(s?.name ?? String(s));
-    setModalVisible(false);
+  // Fetch states on mount
+  useEffect(() => {
+    fetchStates();
+  }, []);
+
+  const fetchStates = async () => {
+    try {
+      const res = await api.getStates();
+      if (res?.status === 'success' && res?.states) {
+        setStates(res.states.map((s: any) => ({ id: s.id, name: s.name })));
+      }
+    } catch (err) {
+      console.log('Failed to fetch states:', err);
+    }
   };
-  const selectDistrict = (d: any) => {
-    setDistrict(d?.name ?? String(d));
-    setModalVisible(false);
+
+  const fetchDistricts = async (stateId: string) => {
+    setLoadingModal(true);
+    try {
+      const res = await api.getDistricts(stateId);
+      if (res?.status === 'success' && res?.states) {
+        setDistricts(res.states.map((d: any) => ({ id: d.id, name: d.name })));
+        setModalItems(res.states.map((d: any) => ({ id: d.id, name: d.name })));
+      }
+    } catch (err) {
+      console.log('Failed to fetch districts:', err);
+    } finally {
+      setLoadingModal(false);
+    }
   };
-  const selectTehshil = (t: any) => {
-    setTehshil(t?.name ?? String(t));
+
+  const fetchTehsils = async (districtId: string) => {
+    setLoadingModal(true);
+    try {
+      const res = await api.getTehsils(districtId);
+      if (res?.status === 'success' && res?.states) {
+        setTehsils(res.states.map((t: any) => ({ id: t.id, name: t.name })));
+        setModalItems(res.states.map((t: any) => ({ id: t.id, name: t.name })));
+      }
+    } catch (err) {
+      console.log('Failed to fetch tehsils:', err);
+    } finally {
+      setLoadingModal(false);
+    }
+  };
+
+  const openStateModal = () => {
+    setModalTitle('Select State');
+    setModalItems(states);
+    setLoadingModal(false);
+    setModalVisible(true);
+  };
+
+  const openDistrictModal = () => {
+    if (!selectedState) {
+      showToast('Please select a state first', 'info');
+      return;
+    }
+    setModalTitle('Select District');
+    setModalItems(districts);
+    if (districts.length === 0) {
+      fetchDistricts(selectedState.id);
+    }
+    setModalVisible(true);
+  };
+
+  const openTehsilModal = () => {
+    if (!selectedDistrict) {
+      showToast('Please select a district first', 'info');
+      return;
+    }
+    setModalTitle('Select Tehsil');
+    setModalItems(tehsils);
+    if (tehsils.length === 0) {
+      fetchTehsils(selectedDistrict.id);
+    }
+    setModalVisible(true);
+  };
+
+  const selectItem = (item: LocationItem) => {
+    if (modalTitle.includes('State')) {
+      setSelectedState(item);
+      // Reset dependent fields
+      setSelectedDistrict(null);
+      setSelectedTehsil(null);
+      setDistricts([]);
+      setTehsils([]);
+      // Fetch districts for this state
+      fetchDistricts(item.id);
+    } else if (modalTitle.includes('District')) {
+      setSelectedDistrict(item);
+      // Reset tehsil
+      setSelectedTehsil(null);
+      setTehsils([]);
+      // Fetch tehsils for this district
+      fetchTehsils(item.id);
+    } else if (modalTitle.includes('Tehsil')) {
+      setSelectedTehsil(item);
+    }
     setModalVisible(false);
   };
 
-  
+  const handleRegister = async () => {
+    if (loading) return;
+    if (!phone) return showToast('Enter mobile number', 'info');
+    if (!name) return showToast('Enter your full name', 'info');
+    if (!selectedState) return showToast('Please select a state', 'info');
+    if (!selectedDistrict) return showToast('Please select a district', 'info');
+    if (!selectedTehsil) return showToast('Please select a tehsil', 'info');
+    if (!city.trim()) return showToast('Enter your city/town', 'info');
+
+    setLoading(true);
+    try {
+      const res = await api.register({
+        name,
+        mobile: String(phone),
+        state: selectedState.id,
+        district: selectedDistrict.id,
+        tehshil: selectedTehsil.id,
+        city,
+        otp: '',
+      });
+
+      console.log('register response', res);
+
+      const resOtp = res?.otp ?? res?.data?.otp ?? res?.otp_code ?? res?.data?.otp_code ?? res?.otpCode ?? res?.data?.otpCode ?? null;
+      const ok = res?.status === 'success' || res?.success === true || (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (ok) {
+        showToast(res?.message || 'Registration successful — OTP sent', 'success');
+        if (resOtp) {
+          router.push(`/otp?mobile=${encodeURIComponent(phone)}&otp=${encodeURIComponent(String(resOtp))}`);
+        } else {
+          router.push(`/otp?mobile=${encodeURIComponent(phone)}`);
+        }
+      } else {
+        showToast(res?.message || 'Registration failed', 'error');
+      }
+    } catch (err: any) {
+      showToast('Registration failed: ' + (err?.message || 'Unable to register'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -54,179 +191,128 @@ export default function SignupScreen() {
           </View>
 
           <View style={styles.content}>
-          <Text style={styles.hintRow}> 
-            <Text style={styles.coinsEmoji}>🪙</Text>
-            <Text style={styles.hintText}>  Shop and earn rewards!</Text>
-          </Text>
+            <Text style={styles.hintRow}>
+              <Text style={styles.coinsEmoji}>🪙</Text>
+              <Text style={styles.hintText}>  Shop and earn rewards!</Text>
+            </Text>
 
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="person" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Full Name"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="call" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="Mobile Number"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-              keyboardType="phone-pad"
-            />
-          </View>
-
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="location" size={20} color="#A46A2C" /></View>
-            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={styles.inputRow}>
+              <View style={styles.inputIcon}><Ionicons name="person" size={20} color="#A46A2C" /></View>
               <TextInput
-                value={stateVal}
-                onChangeText={setStateVal}
-                placeholder="State"
+                value={name}
+                onChangeText={setName}
+                placeholder="Full Name"
                 placeholderTextColor="#AFAFAF"
-                style={[styles.input, { paddingLeft: 0 }]}
+                style={styles.input}
               />
-              <Text style={styles.arrow}>▼</Text>
             </View>
-          </View>
 
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="location-outline" size={20} color="#A46A2C" /></View>
-            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={styles.inputRow}>
+              <View style={styles.inputIcon}><Ionicons name="call" size={20} color="#A46A2C" /></View>
               <TextInput
-                value={district}
-                onChangeText={setDistrict}
-                placeholder="District"
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="Mobile Number"
                 placeholderTextColor="#AFAFAF"
-                style={[styles.input, { paddingLeft: 0 }]}
+                style={styles.input}
+                keyboardType="phone-pad"
               />
-              <Text style={styles.arrow}>▼</Text>
             </View>
-          </View>
 
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="business" size={20} color="#A46A2C" /></View>
-            <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <TextInput
-                value={tehshil}
-                onChangeText={setTehshil}
-                placeholder="Tehshil"
-                placeholderTextColor="#AFAFAF"
-                style={[styles.input, { paddingLeft: 0 }]}
-              />
-              <Text style={styles.arrow}>▼</Text>
-            </View>
-          </View>
-
-          <View style={styles.inputRow}>
-            <View style={styles.inputIcon}><Ionicons name="home" size={20} color="#A46A2C" /></View>
-            <TextInput
-              value={city}
-              onChangeText={setCity}
-              placeholder="City / Town"
-              placeholderTextColor="#AFAFAF"
-              style={styles.input}
-            />
-          </View>
-
-          <TouchableOpacity
-            style={styles.cta}
-            activeOpacity={0.85}
-            onPress={async () => {
-              if (loading) return;
-              if (!phone) return showToast('Enter mobile number', 'info');
-              if (!name) return showToast('Enter your full name', 'info');
-              setLoading(true);
-              try {
-                const res = await api.register({
-                  name,
-                  mobile: String(phone),
-                  state: stateVal,
-                  district,
-                  tehshil,
-                  city,
-                  otp: '',
-                });
-
-                console.log('register response', res);
-
-                // Try to extract OTP from common response shapes
-                const resOtp = res?.otp ?? res?.data?.otp ?? res?.otp_code ?? res?.data?.otp_code ?? res?.otpCode ?? res?.data?.otpCode ?? null;
-
-                const ok = res?.status === 'success' || res?.success === true || (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
-
-                if (ok) {
-                  showToast(res?.message || 'Registration successful — OTP sent', 'success');
-                  // If API returned OTP, include it so OTP screen can autofill
-                  if (resOtp) {
-                    router.push(`/otp?mobile=${encodeURIComponent(phone)}&otp=${encodeURIComponent(String(resOtp))}`);
-                  } else {
-                    router.push(`/otp?mobile=${encodeURIComponent(phone)}`);
-                  }
-                } else {
-                  showToast(res?.message || 'Registration failed', 'error');
-                }
-              } catch (err: any) {
-                showToast('Registration failed: ' + (err?.message || 'Unable to register'), 'error');
-              } finally {
-                setLoading(false);
-              }
-            }}
-            disabled={loading}
-          >
-            <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>
-              <Text style={styles.ctaText}>{loading ? 'Registering...' : 'Register'}</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <Modal visible={modalVisible} transparent animationType="slide">
-            <View style={styles.modalOverlay}>
-              <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>{modalTitle}</Text>
-                {(modalTitle.includes('State') && loadingStates) || (modalTitle.includes('District') && loadingDistricts) || (modalTitle.includes('Tehshil') && loadingTehshil) ? (
-                  <ActivityIndicator size="large" color="#E78600" style={{ marginVertical: 16 }} />
-                ) : (
-                  <FlatList
-                    data={modalItems}
-                    keyExtractor={(it) => String(it?.id ?? it?.name ?? it)}
-                    renderItem={({ item }) => (
-                      <TouchableOpacity
-                        style={styles.modalItem}
-                        onPress={() => {
-                          if (modalTitle.includes('State')) selectState(item);
-                          else if (modalTitle.includes('District')) selectDistrict(item);
-                          else if (modalTitle.includes('Tehshil')) selectTehshil(item);
-                        }}
-                      >
-                        <Text style={styles.modalItemText}>{item?.name ?? String(item)}</Text>
-                      </TouchableOpacity>
-                    )}
-                    ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: '#eee' }} />}
-                  />
-                )}
-                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalClose}>
-                  <Text style={{ color: '#8B3F00', fontWeight: '700' }}>Close</Text>
-                </TouchableOpacity>
+            {/* State Dropdown */}
+            <TouchableOpacity style={styles.inputRow} onPress={openStateModal}>
+              <View style={styles.inputIcon}><Ionicons name="location" size={20} color="#A46A2C" /></View>
+              <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.input, { color: selectedState ? '#333' : '#AFAFAF' }]}>
+                  {selectedState?.name || 'Select State'}
+                </Text>
+                <Text style={styles.arrow}>▼</Text>
               </View>
-            </View>
-          </Modal>
-
-          <View style={styles.rowSmall}>
-            <Text style={styles.small}>Already have account? </Text>
-            <TouchableOpacity onPress={() => router.replace('/login')}>
-              <Text style={styles.link}>Login</Text>
             </TouchableOpacity>
-          </View>
 
-          <Text style={styles.footer}>By continue you agree to our
-            <Text style={styles.link}> Terms </Text>& <Text style={styles.link}> Privacy Policy</Text>
-          </Text>
+            {/* District Dropdown */}
+            <TouchableOpacity style={styles.inputRow} onPress={openDistrictModal}>
+              <View style={styles.inputIcon}><Ionicons name="location-outline" size={20} color="#A46A2C" /></View>
+              <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.input, { color: selectedDistrict ? '#333' : '#AFAFAF' }]}>
+                  {selectedDistrict?.name || 'Select District'}
+                </Text>
+                <Text style={styles.arrow}>▼</Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Tehsil Dropdown */}
+            <TouchableOpacity style={styles.inputRow} onPress={openTehsilModal}>
+              <View style={styles.inputIcon}><Ionicons name="business" size={20} color="#A46A2C" /></View>
+              <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={[styles.input, { color: selectedTehsil ? '#333' : '#AFAFAF' }]}>
+                  {selectedTehsil?.name || 'Select Tehsil'}
+                </Text>
+                <Text style={styles.arrow}>▼</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.inputRow}>
+              <View style={styles.inputIcon}><Ionicons name="home" size={20} color="#A46A2C" /></View>
+              <TextInput
+                value={city}
+                onChangeText={setCity}
+                placeholder="City / Town"
+                placeholderTextColor="#AFAFAF"
+                style={styles.input}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={styles.cta}
+              activeOpacity={0.85}
+              onPress={handleRegister}
+              disabled={loading}
+            >
+              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
+                <Text style={styles.ctaText}>{loading ? 'Registering...' : 'Register'}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <Modal visible={modalVisible} transparent animationType="slide">
+              <View style={styles.modalOverlay}>
+                <View style={styles.modalContent}>
+                  <Text style={styles.modalTitle}>{modalTitle}</Text>
+                  {loadingModal ? (
+                    <ActivityIndicator size="large" color="#E78600" style={{ marginVertical: 16 }} />
+                  ) : (
+                    <FlatList
+                      data={modalItems}
+                      keyExtractor={(it) => String(it.id)}
+                      renderItem={({ item }) => (
+                        <TouchableOpacity
+                          style={styles.modalItem}
+                          onPress={() => selectItem(item)}
+                        >
+                          <Text style={styles.modalItemText}>{item.name}</Text>
+                        </TouchableOpacity>
+                      )}
+                      ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: '#eee' }} />}
+                      ListEmptyComponent={<Text style={{ textAlign: 'center', padding: 16, color: '#666' }}>No items available</Text>}
+                    />
+                  )}
+                  <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalClose}>
+                    <Text style={{ color: '#8B3F00', fontWeight: '700' }}>Close</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Modal>
+
+            <View style={styles.rowSmall}>
+              <Text style={styles.small}>Already have account? </Text>
+              <TouchableOpacity onPress={() => router.replace('/login')}>
+                <Text style={styles.link}>Login</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.footer}>By continue you agree to our
+              <Text style={styles.link}> Terms </Text>& <Text style={styles.link}>Privacy Policy</Text>
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

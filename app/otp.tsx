@@ -35,9 +35,19 @@ export default function OtpScreen() {
     const otpCode = otp.join('');
     if (otpCode.length === 6) {
       try {
-        await api.login({ mobile: String(mobile || ''), otp: otpCode });
-        setSession({ mobile: String(mobile || '') });
-        router.replace('/');
+        const res = await api.login({ mobile: String(mobile || ''), otp: otpCode });
+        console.log('OTP verify response:', res);
+
+        const ok = res?.status === 'success' || res?.success === true ||
+          (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+        if (ok || res?.token) {
+          await setSession({ mobile: String(mobile || '') });
+          showToast(res?.message || 'Login successful', 'success');
+          router.replace('/');
+        } else {
+          showToast(res?.message || 'OTP verification failed', 'error');
+        }
       } catch (err: any) {
         showToast('Verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
       }
@@ -58,9 +68,19 @@ export default function OtpScreen() {
       const t = setTimeout(() => {
         (async () => {
           try {
-            await api.login({ mobile: String(mobile || ''), otp: code });
-            setSession({ mobile: String(mobile || '') });
-            router.replace('/');
+            const res = await api.login({ mobile: String(mobile || ''), otp: code });
+            console.log('Auto OTP verify response:', res);
+
+            const ok = res?.status === 'success' || res?.success === true ||
+              (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+            if (ok || res?.token) {
+              await setSession({ mobile: String(mobile || '') });
+              showToast(res?.message || 'Login successful', 'success');
+              router.replace('/');
+            } else {
+              showToast(res?.message || 'Auto verification failed', 'error');
+            }
           } catch (err: any) {
             showToast('Auto verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
           }
@@ -106,7 +126,7 @@ export default function OtpScreen() {
         </View>
 
         <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleVerify}>
-          <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>
+          <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
             <Text style={styles.ctaText}>Verify</Text>
           </LinearGradient>
         </TouchableOpacity>

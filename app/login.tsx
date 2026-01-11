@@ -16,7 +16,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (loading) return;
-    
+
     // Validate mobile number is not empty
     if (!phone.trim()) {
       showToast('Please enter a mobile number', 'error');
@@ -59,9 +59,19 @@ export default function LoginScreen() {
         return;
       }
 
+      if (res?.status === 'error') {
+        showToast(res?.message || 'Login failed', 'error');
+        return;
+      }
+
       showToast(res?.message || 'Login failed', 'error');
     } catch (err: any) {
-      showToast('Failed to validate mobile: ' + (err?.message || 'Unknown error'), 'error');
+      const msg = err?.message || 'Unknown error';
+      if (msg.includes('User Not Found')) {
+        showToast('User not found. Please create an account.', 'error');
+      } else {
+        showToast('Failed to login: ' + msg, 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -78,7 +88,7 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.content}>
-          <Text style={styles.hintRow}> 
+          <Text style={styles.hintRow}>
             <Text style={styles.coinsEmoji}>🪙</Text>
             <Text style={styles.hintText}>  Shop and earn rewards!</Text>
           </Text>
@@ -98,7 +108,7 @@ export default function LoginScreen() {
 
 
           <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleLogin} disabled={loading}>
-            <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>
+            <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
               <Text style={styles.ctaText}>{loading ? 'Getting OTP...' : 'Get OTP'}</Text>
             </LinearGradient>
           </TouchableOpacity>

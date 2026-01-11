@@ -40,9 +40,9 @@ export function ToastContainer() {
   const backgroundColor = toast.type === 'error' ? '#D9534F' : toast.type === 'success' ? '#5CB85C' : '#333';
 
   return (
-    <Animated.View style={[styles.wrapper, { transform: [{ translateY }], opacity: anim }]}> 
+    <Animated.View style={[styles.wrapper, { transform: [{ translateY }], opacity: anim }]}>
       <TouchableWithoutFeedback onPress={() => setToast(null)}>
-        <View style={[styles.toast, { backgroundColor }]}> 
+        <View style={[styles.toast, { backgroundColor }]}>
           <Text style={styles.text}>{toast.message}</Text>
         </View>
       </TouchableWithoutFeedback>
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 40,
+    top: 60,
     alignItems: 'center',
     zIndex: 9999,
   },
