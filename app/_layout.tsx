@@ -23,17 +23,38 @@ export default function RootLayout() {
       }
     };
     checkSession();
-  }, [segments]); // Re-check on segment change
+  }, []); // Only check once on mount
 
+  // Update login state when navigating to home/tabs (after successful login)
   useEffect(() => {
     if (!isReady) return;
 
-    const inAuthGroup = segments[0] === 'login' || segments[0] === 'signup' || segments[0] === 'otp';
+    const checkLoginStatus = async () => {
+      const inAuthGroup = segments[0] === 'login' || segments[0] === 'signup' || segments[0] === 'otp';
+      const inMainApp = segments[0] === '(tabs)' || segments[0] === undefined;
 
-    if (!isLoggedIn && !inAuthGroup) {
-      router.replace('/login');
-    }
-  }, [isReady, isLoggedIn, segments, router]);
+      // Always check session status to detect logout
+      const session = await loadSession();
+      const loggedIn = !!session?.mobile;
+
+      // Update state if changed
+      if (loggedIn !== isLoggedIn) {
+        setIsLoggedIn(loggedIn);
+      }
+
+      // If navigating to main app, check if logged in
+      if (inMainApp) {
+        if (!loggedIn) {
+          router.replace('/login');
+        }
+      } else if (!loggedIn && !inAuthGroup) {
+        // If not logged in and not in auth screens, redirect to login
+        router.replace('/login');
+      }
+    };
+
+    checkLoginStatus();
+  }, [isReady, segments, router]);
 
   if (!isReady) {
     return (

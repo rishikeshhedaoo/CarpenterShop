@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/toast';
 import api from '@/app/api';
 import { getSession, loadSession } from '@/app/session';
@@ -26,7 +26,10 @@ export default function HomeScreen() {
       if (!mobile) return;
       try {
         const res: any = await api.fetchData(String(mobile));
-        const value = res?.balance ?? res?.data?.balance ?? res?.data?.wallet?.balance ?? res?.data?.coins ?? null;
+        console.log('Fetch data response:', res);
+        const data = res?.data ?? res;
+        const value = data?.Points ?? data?.balance ?? data?.wallet?.balance ?? data?.coins ?? null;
+        console.log('Extracted coins/points:', value);
         if (value != null) setCoins(String(value));
       } catch (err: any) {
         showToast('Failed to fetch coins: ' + (err?.message || ''), 'error');

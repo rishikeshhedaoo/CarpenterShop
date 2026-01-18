@@ -164,16 +164,29 @@ export default function SignupScreen() {
 
       if (ok) {
         showToast(res?.message || 'Registration successful — OTP sent', 'success');
+        // Pass registration data to OTP screen
+        const params = new URLSearchParams({
+          mobile: phone,
+          isSignup: 'true',
+          name: name,
+          state: selectedState.id,
+          district: selectedDistrict.id,
+          tehshil: selectedTehsil.id,
+          city: city,
+        });
         if (resOtp) {
-          router.push(`/otp?mobile=${encodeURIComponent(phone)}&otp=${encodeURIComponent(String(resOtp))}`);
-        } else {
-          router.push(`/otp?mobile=${encodeURIComponent(phone)}`);
+          params.append('otp', String(resOtp));
         }
+        router.push(`/otp?${params.toString()}`);
       } else {
-        showToast(res?.message || 'Registration failed', 'error');
+        const errorMsg = res?.message || 'Registration failed';
+        console.log('Registration failed:', errorMsg);
+        showToast(errorMsg, 'error');
       }
     } catch (err: any) {
-      showToast('Registration failed: ' + (err?.message || 'Unable to register'), 'error');
+      console.log('Registration error:', err);
+      const errorMsg = err?.message || 'Unable to register';
+      showToast('Registration failed: ' + errorMsg, 'error');
     } finally {
       setLoading(false);
     }

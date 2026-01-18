@@ -44,7 +44,7 @@ export default function ProfileScreen() {
         // Handle different API response structures
         const data = res?.data ?? res;
         setUserData({
-          id: data?.id ?? data?.user_id ?? mobile,
+          id: data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? mobile,
           name: data?.name ?? data?.full_name ?? 'User',
           mobile: data?.mobile ?? mobile,
           email: data?.email ?? 'Not provided',
@@ -52,7 +52,7 @@ export default function ProfileScreen() {
           district: data?.district ?? data?.district_name ?? 'Not provided',
           tehshil: data?.tehshil ?? data?.tehshil_name ?? 'Not provided',
           city: data?.city ?? 'Not provided',
-          balance: data?.balance ?? data?.wallet?.balance ?? '0',
+          balance: data?.balance ?? data?.wallet?.balance ?? data?.Points ?? '0',
         });
       } catch (err: any) {
         showToast('Failed to load profile: ' + (err?.message || 'Unknown error'), 'error');

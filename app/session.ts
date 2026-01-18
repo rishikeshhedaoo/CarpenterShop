@@ -5,6 +5,7 @@ const SESSION_KEY = 'USER_SESSION';
 type Session = {
   mobile?: string;
   name?: string;
+  userid?: string;
   [key: string]: any;
 };
 

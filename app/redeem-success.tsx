@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function RedeemSuccess() {
   const router = useRouter();
+  const { amount, message } = useLocalSearchParams();
   const scale = useRef(new Animated.Value(0.8)).current;
   const ring = useRef(new Animated.Value(1)).current;
 
@@ -44,9 +45,13 @@ export default function RedeemSuccess() {
 
         <View style={styles.coinsRow}>
           <Text style={styles.coinsEmoji}>🪙</Text>
-          <Text style={styles.coinsAmount}>+100</Text>
+          <Text style={styles.coinsAmount}>{amount || '100'}</Text>
         </View>
-        <Text style={styles.coinsText}>Your amount will be added to your account soon</Text>
+        <Text style={styles.coinsText}>
+          {message
+            ? String(message).replace('!', '!\n') // Add line break after exclamation
+            : "You'll receive the amount within 24-72 hours."}
+        </Text>
 
         <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={() => router.replace('/')}>
           <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>

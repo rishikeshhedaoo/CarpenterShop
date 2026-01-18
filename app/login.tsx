@@ -42,10 +42,23 @@ export default function LoginScreen() {
       const ok = res?.status === 'success' || res?.success === true || (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
 
       if (token) {
-        // Logged in directly
-        await setSession({ mobile: phone.trim() });
-        showToast(res?.message || 'Login successful', 'success');
-        router.replace('/');
+        // Logged in directly - fetch user data to get the user ID
+        try {
+          const userData: any = await api.fetchData(phone.trim());
+          console.log('Login - User data response:', userData);
+          const data = userData?.data ?? userData;
+          const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? phone.trim();
+          console.log('Login - Extracted userid from fetchData:', userid);
+          await setSession({ mobile: phone.trim(), userid: String(userid), name: data?.name });
+          showToast(res?.message || 'Login successful', 'success');
+          router.replace('/');
+        } catch (err: any) {
+          console.log('Login - Failed to fetch user data:', err);
+          // Fallback: use mobile as userid
+          await setSession({ mobile: phone.trim(), userid: phone.trim() });
+          showToast(res?.message || 'Login successful', 'success');
+          router.replace('/');
+        }
         return;
       }
 
@@ -66,9 +79,12 @@ export default function LoginScreen() {
 
       showToast(res?.message || 'Login failed', 'error');
     } catch (err: any) {
+      console.log('Login error:', err);
       const msg = err?.message || 'Unknown error';
-      if (msg.includes('User Not Found')) {
+      if (msg.includes('User Not Found') || msg.includes('user not found')) {
         showToast('User not found. Please create an account.', 'error');
+      } else if (msg.includes('Network')) {
+        showToast('Network error. Please check your internet connection.', 'error');
       } else {
         showToast('Failed to login: ' + msg, 'error');
       }

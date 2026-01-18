@@ -43,9 +43,10 @@ export default function OptionsScreen() {
 
         <TouchableOpacity
           style={styles.optionRow}
-          onPress={() => {
-            clearSession();
+          onPress={async () => {
+            await clearSession();
             showToast('Signed out', 'success');
+            // Use replace to avoid navigation stack buildup
             router.replace('/login');
           }}
           activeOpacity={0.85}

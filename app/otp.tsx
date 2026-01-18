@@ -11,7 +11,7 @@ import { setSession } from './session';
 export default function OtpScreen() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const router = useRouter();
-  const { mobile, otp: otpParam } = useLocalSearchParams();
+  const { mobile, otp: otpParam, isSignup, name, state, district, tehshil, city } = useLocalSearchParams();
   const inputs = useRef<TextInput[]>([]);
 
   const handleOtpChange = (value: string, index: number) => {
@@ -35,16 +35,41 @@ export default function OtpScreen() {
     const otpCode = otp.join('');
     if (otpCode.length === 6) {
       try {
-        const res = await api.login({ mobile: String(mobile || ''), otp: otpCode });
+        // If coming from signup, call register API with OTP, otherwise call login
+        const res = isSignup === 'true'
+          ? await api.register({
+              name: String(name || ''),
+              mobile: String(mobile || ''),
+              state: String(state || ''),
+              district: String(district || ''),
+              tehshil: String(tehshil || ''),
+              city: String(city || ''),
+              otp: otpCode,
+            })
+          : await api.login({ mobile: String(mobile || ''), otp: otpCode });
         console.log('OTP verify response:', res);
 
         const ok = res?.status === 'success' || res?.success === true ||
           (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
 
         if (ok || res?.token) {
-          await setSession({ mobile: String(mobile || '') });
-          showToast(res?.message || 'Login successful', 'success');
-          router.replace('/');
+          // Fetch user data to get the user ID
+          try {
+            const userData: any = await api.fetchData(String(mobile || ''));
+            console.log('User data response:', userData);
+            const data = userData?.data ?? userData;
+            const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? String(mobile || '');
+            console.log('Extracted userid from fetchData:', userid);
+            await setSession({ mobile: String(mobile || ''), userid: String(userid), name: data?.name });
+            showToast(res?.message || 'Login successful', 'success');
+            router.replace('/');
+          } catch (err: any) {
+            console.log('Failed to fetch user data:', err);
+            // Fallback: use mobile as userid
+            await setSession({ mobile: String(mobile || ''), userid: String(mobile || '') });
+            showToast(res?.message || 'Login successful', 'success');
+            router.replace('/');
+          }
         } else {
           showToast(res?.message || 'OTP verification failed', 'error');
         }
@@ -68,16 +93,41 @@ export default function OtpScreen() {
       const t = setTimeout(() => {
         (async () => {
           try {
-            const res = await api.login({ mobile: String(mobile || ''), otp: code });
+            // If coming from signup, call register API with OTP, otherwise call login
+            const res = isSignup === 'true'
+              ? await api.register({
+                  name: String(name || ''),
+                  mobile: String(mobile || ''),
+                  state: String(state || ''),
+                  district: String(district || ''),
+                  tehshil: String(tehshil || ''),
+                  city: String(city || ''),
+                  otp: code,
+                })
+              : await api.login({ mobile: String(mobile || ''), otp: code });
             console.log('Auto OTP verify response:', res);
 
             const ok = res?.status === 'success' || res?.success === true ||
               (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
 
             if (ok || res?.token) {
-              await setSession({ mobile: String(mobile || '') });
-              showToast(res?.message || 'Login successful', 'success');
-              router.replace('/');
+              // Fetch user data to get the user ID
+              try {
+                const userData: any = await api.fetchData(String(mobile || ''));
+                console.log('Auto verify - User data response:', userData);
+                const data = userData?.data ?? userData;
+                const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? String(mobile || '');
+                console.log('Auto verify - Extracted userid from fetchData:', userid);
+                await setSession({ mobile: String(mobile || ''), userid: String(userid), name: data?.name });
+                showToast(res?.message || 'Login successful', 'success');
+                router.replace('/');
+              } catch (err: any) {
+                console.log('Auto verify - Failed to fetch user data:', err);
+                // Fallback: use mobile as userid
+                await setSession({ mobile: String(mobile || ''), userid: String(mobile || '') });
+                showToast(res?.message || 'Login successful', 'success');
+                router.replace('/');
+              }
             } else {
               showToast(res?.message || 'Auto verification failed', 'error');
             }

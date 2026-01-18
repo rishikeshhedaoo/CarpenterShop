@@ -27,9 +27,12 @@ export default function WalletScreen() {
       if (!mobile) return;
       try {
         const res: any = await api.fetchData(String(mobile));
-        if (res?.balance || res?.data?.balance) {
-          setBalance(String(res.balance ?? res.data?.balance ?? '0'));
-        }
+        console.log('Wallet - Fetch data response:', res);
+        const data = res?.data ?? res;
+        const balanceValue = data?.Points ?? data?.balance ?? '0';
+        console.log('Wallet - Extracted balance:', balanceValue);
+        setBalance(String(balanceValue));
+
         if (res?.transactions || res?.data?.transactions) {
           const txList = res.transactions ?? res.data?.transactions ?? [];
           if (txList.length > 0) {

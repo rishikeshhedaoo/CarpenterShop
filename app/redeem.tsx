@@ -12,20 +12,58 @@ export default function RedeemScreen() {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [upi, setUpi] = useState('');
+  const [coinsToRedeem, setCoinsToRedeem] = useState('100');
   const [loading, setLoading] = useState(false);
-  const coinsToRedeem = 100;
 
   const handleRedeem = async () => {
     if (loading) return;
-    if (!name || !mobile || !upi) return showToast('Please fill all fields', 'info');
+
+    console.log('Redeem - Starting redeem process');
+    console.log('Redeem - Form data:', { name, mobile, upi, coinsToRedeem });
+
+    // Validation
+    if (!name || !mobile || !upi) {
+      console.log('Redeem - Validation failed: missing fields');
+      return showToast('Please fill all fields', 'info');
+    }
+
+    const coins = parseInt(coinsToRedeem);
+    if (isNaN(coins) || coins < 100) {
+      console.log('Redeem - Validation failed: insufficient coins');
+      return showToast('Minimum 100 coins required to redeem', 'error');
+    }
+
     setLoading(true);
     try {
-      await api.redeemRequest({ name, mobile, upiid: upi, points: String(coinsToRedeem) });
-      router.replace('/redeem-success');
+      console.log('Redeem - Calling API with:', { name, mobile, upiid: upi, points: String(coins) });
+      const res = await api.redeemRequest({ name, mobile, upiid: upi, points: String(coins) });
+      console.log('Redeem - API response:', res);
+
+      // Check if the response indicates success
+      const ok = res?.status === 'success' || res?.success === true ||
+                 (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (ok) {
+        console.log('Redeem - Success! Navigating to success page');
+        const message = res?.message || 'Redeem request submitted successfully';
+        console.log('Redeem - Success message:', message);
+        showToast('Request submitted successfully!', 'success');
+
+        // Navigate to success page with message and amount
+        setTimeout(() => {
+          router.replace(`/redeem-success?amount=${coins}&message=${encodeURIComponent(message)}`);
+        }, 1500); // Give time for toast to be read
+      } else {
+        console.log('Redeem - Failed:', res?.message || 'Unknown error');
+        showToast(res?.message || 'Redeem failed. Please try again.', 'error');
+      }
     } catch (err: any) {
+      console.log('Redeem - Error occurred:', err);
+      console.log('Redeem - Error message:', err?.message);
       showToast('Redeem failed: ' + (err?.message || 'Try again'), 'error');
     } finally {
       setLoading(false);
+      console.log('Redeem - Process completed');
     }
   };
 
@@ -45,10 +83,18 @@ export default function RedeemScreen() {
           <View style={styles.coinsCard}>
             <View style={styles.coinsLeft}>
               <Text style={styles.coinsEmoji}>🪙</Text>
-              <Text style={styles.coinsLabel}>Coins to be redeem</Text>
+              <Text style={styles.coinsLabel}>Coins to redeem</Text>
             </View>
-            <Text style={styles.coinsNumber}>{coinsToRedeem}</Text>
+            <TextInput
+              style={styles.coinsInput}
+              value={coinsToRedeem}
+              onChangeText={setCoinsToRedeem}
+              keyboardType="numeric"
+              placeholder="100"
+              placeholderTextColor="#999"
+            />
           </View>
+          <Text style={styles.minCoinsHint}>Minimum 100 coins required</Text>
 
           <TextInput style={styles.input} placeholder="Full Name" value={name} onChangeText={setName} placeholderTextColor="#999" />
           <TextInput style={styles.input} placeholder="Mobile Number" value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholderTextColor="#999" />
@@ -76,11 +122,27 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
   container: { padding: 20, paddingBottom: 40 },
   intro: { color: '#8B3F00', fontWeight: '700', marginBottom: 12, fontSize:20 },
-  coinsCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: '#B88253', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  coinsLeft: { flexDirection: 'row', alignItems: 'center' },
+  coinsCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: '#B88253', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  coinsLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   coinsEmoji: { fontSize: 20, marginRight: 8 },
   coinsLabel: { color: '#8B3F00', fontWeight: '600' },
-  coinsNumber: { color: '#8B3F00', fontWeight: '700' },
+  coinsInput: {
+    color: '#8B3F00',
+    fontWeight: '700',
+    fontSize: 18,
+    minWidth: 80,
+    textAlign: 'right',
+    borderBottomWidth: 1,
+    borderBottomColor: '#B88253',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  minCoinsHint: {
+    color: '#666',
+    fontSize: 12,
+    marginBottom: 18,
+    marginLeft: 4,
+  },
   input: { backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 14, borderWidth: 1, borderColor: '#E6E2DF' },
   cta: { marginTop: 8 },
   ctaBg: { borderRadius: 26, paddingVertical: 14, alignItems: 'center' },
