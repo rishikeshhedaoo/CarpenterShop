@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { BackHandler, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, ImageBackground, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { showToast } from '@/components/toast';
 import api from '@/app/api';
 import { getSession, loadSession } from '@/app/session';
@@ -39,7 +39,7 @@ export default function HomeScreen() {
   }, []);
 
   return (
-    <View style={[styles.container, styles.contentContainer]}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       {/* Header */}
       <View style={styles.headerContainer}>
         <ImageBackground
@@ -96,13 +96,13 @@ export default function HomeScreen() {
           </View>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
-  contentContainer: { paddingBottom: 100 },
+  contentContainer: { paddingBottom: Platform.OS === 'ios' ? 120 : 100 },
   headerContainer: { height: 180, position: 'relative', overflow: 'hidden' },
   headerBackground: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: 450, height: '100%' },
   headerWelcomeOverlay: { position: 'absolute', bottom: 0, right: 20, left: 20, alignItems: 'flex-end', zIndex: 4 },

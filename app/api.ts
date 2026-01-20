@@ -60,6 +60,10 @@ export async function getTehsils(districtId: string) {
   return sendAction({ action: 'get_tehshil', district_id: districtId });
 }
 
+export async function allTransactions(mobile: string) {
+  return sendAction({ action: 'all_transactions', mobile });
+}
+
 export default {
   sendAction,
   register,
@@ -70,4 +74,5 @@ export default {
   getStates,
   getDistricts,
   getTehsils,
+  allTransactions,
 };

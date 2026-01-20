@@ -12,7 +12,7 @@ export default function RedeemScreen() {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [upi, setUpi] = useState('');
-  const [coinsToRedeem, setCoinsToRedeem] = useState('100');
+  const [coinsToRedeem, setCoinsToRedeem] = useState('500');
   const [loading, setLoading] = useState(false);
 
   const handleRedeem = async () => {
@@ -28,9 +28,9 @@ export default function RedeemScreen() {
     }
 
     const coins = parseInt(coinsToRedeem);
-    if (isNaN(coins) || coins < 100) {
+    if (isNaN(coins) || coins < 500) {
       console.log('Redeem - Validation failed: insufficient coins');
-      return showToast('Minimum 100 coins required to redeem', 'error');
+      return showToast('Minimum 500 coins required to redeem', 'error');
     }
 
     setLoading(true);
@@ -90,11 +90,11 @@ export default function RedeemScreen() {
               value={coinsToRedeem}
               onChangeText={setCoinsToRedeem}
               keyboardType="numeric"
-              placeholder="100"
+              placeholder="500"
               placeholderTextColor="#999"
             />
           </View>
-          <Text style={styles.minCoinsHint}>Minimum 100 coins required</Text>
+          <Text style={styles.minCoinsHint}>Minimum 500 coins required</Text>
 
           <TextInput style={styles.input} placeholder="Full Name" value={name} onChangeText={setName} placeholderTextColor="#999" />
           <TextInput style={styles.input} placeholder="Mobile Number" value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholderTextColor="#999" />
