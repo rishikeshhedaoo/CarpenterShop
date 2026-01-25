@@ -6,12 +6,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const TRANSACTIONS_STORAGE_KEY = 'WALLET_TRANSACTIONS';
 
 export default function WalletScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [balance, setBalance] = useState<string>('0');
   const [transactions, setTransactions] = useState<any[]>([]);
 
@@ -127,7 +128,7 @@ export default function WalletScreen() {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Wallet</Text>
       </LinearGradient>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { paddingBottom: (Platform.OS === 'ios' ? 88 : 70) + insets.bottom + 20 }]}>
         <Text style={styles.sectionTitle}>Coins and purchase</Text>
         <View style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>Total Balance</Text>
@@ -167,7 +168,7 @@ export default function WalletScreen() {
 
             const title = isRedemption
               ? `Redemption - ${statusText}`
-              : (t?.shop_name ?? 'Carpenter shop');
+              : (t?.shop_name ?? 'Kshitij');
 
             const subtitle = isRedemption
               ? `Requested: ${requestDate ?? ''} ${paymentDate ? `• Paid: ${paymentDate}` : ''}`
@@ -199,7 +200,7 @@ export default function WalletScreen() {
           </View>
         )}
         <View style={styles.footerWrap}>
-          <Text style={styles.footer}>Carpenter&apos;s Shop</Text>
+          <Text style={styles.footer}>Kshitij</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -211,7 +212,7 @@ const styles = StyleSheet.create({
   header: { height: 90, borderBottomLeftRadius: 18, borderBottomRightRadius: 18, paddingTop: 18, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   backWrap: { padding: 6, marginRight: 8 },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  container: { padding: 20, paddingBottom: Platform.OS === 'ios' ? 120 : 100 },
+  container: { padding: 20 },
   sectionTitle: { color: '#8B3F00', fontWeight: '700', marginBottom: 12, fontSize: 20 },
   balanceCard: { backgroundColor: '#fff', borderRadius: 18, padding: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.16, shadowRadius: 12, elevation: 8, marginBottom: 18, borderWidth: 1, borderColor: '#B88253' },
   balanceLabel: { color: '#8B3F00', position: 'absolute', top: 12, left: 16, fontSize: 16, fontWeight: '600' },

@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Carpentershop",
+    "name": "Kshitij Enterprises",
     "slug": "Carpentershop",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "carpentershop",
+    "icon": "./assets/images/logo.png",
+    "scheme": "kshitijenterprises",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -19,8 +19,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
-      "package": "com.rishicaster.Carpentershop"
+      "predictiveBackGestureEnabled": true,
+      "package": "com.rishicaster.KshitijEnterprises"
     },
     "web": {
       "output": "static",
@@ -31,7 +31,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
@@ -48,7 +48,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "a46609db-2240-46a7-826b-c4d5b406e560"
+        "projectId": "afac61cb-628f-4b7c-a5ce-3f1e875fc0e9"
       }
     }
   }

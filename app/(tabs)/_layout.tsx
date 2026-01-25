@@ -2,15 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#fff',
         tabBarInactiveTintColor: 'rgba(255,255,255,0.6)',
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [
+          styles.tabBar,
+          {
+            paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 28) : Math.max(insets.bottom, 10),
+            height: Platform.OS === 'ios' ? 88 : 70 + Math.max(insets.bottom - 10, 0),
+          }
+        ],
         tabBarLabelStyle: styles.tabBarLabel,
       }}
     >
@@ -55,8 +64,6 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: '#E9A13E',
     borderTopWidth: 0,
-    height: Platform.OS === 'ios' ? 88 : 70,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 10,
     paddingTop: 10,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

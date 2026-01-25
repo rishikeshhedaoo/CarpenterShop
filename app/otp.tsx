@@ -1,17 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-import { setSession } from './session';
+import { ApiError } from './api';
+import { setSession, normalizeUserid } from './session';
 
 export default function OtpScreen() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
   const router = useRouter();
-  const { mobile, otp: otpParam, isSignup, name, state, district, tehshil, city } = useLocalSearchParams();
+  const { mobile, isSignup, name, state, district, tehshil, city } = useLocalSearchParams();
   const inputs = useRef<TextInput[]>([]);
 
   const handleOtpChange = (value: string, index: number) => {
@@ -33,116 +36,104 @@ export default function OtpScreen() {
 
   const handleVerify = async () => {
     const otpCode = otp.join('');
-    if (otpCode.length === 6) {
-      try {
-        // If coming from signup, call register API with OTP, otherwise call login
-        const res = isSignup === 'true'
-          ? await api.register({
-              name: String(name || ''),
-              mobile: String(mobile || ''),
-              state: String(state || ''),
-              district: String(district || ''),
-              tehshil: String(tehshil || ''),
-              city: String(city || ''),
-              otp: otpCode,
-            })
-          : await api.login({ mobile: String(mobile || ''), otp: otpCode });
-        console.log('OTP verify response:', res);
-
-        const ok = res?.status === 'success' || res?.success === true ||
-          (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
-
-        if (ok || res?.token) {
-          // Fetch user data to get the user ID
-          try {
-            const userData: any = await api.fetchData(String(mobile || ''));
-            console.log('User data response:', userData);
-            const data = userData?.data ?? userData;
-            const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? String(mobile || '');
-            console.log('Extracted userid from fetchData:', userid);
-            await setSession({ mobile: String(mobile || ''), userid: String(userid), name: data?.name });
-            showToast(res?.message || 'Login successful', 'success');
-            router.replace('/');
-          } catch (err: any) {
-            console.log('Failed to fetch user data:', err);
-            // Fallback: use mobile as userid
-            await setSession({ mobile: String(mobile || ''), userid: String(mobile || '') });
-            showToast(res?.message || 'Login successful', 'success');
-            router.replace('/');
-          }
-        } else {
-          showToast(res?.message || 'OTP verification failed', 'error');
+    if (otpCode.length !== 6) {
+      showToast('Please enter the 6-digit OTP sent to your phone', 'error');
+      return;
+    }
+    const mob = String(mobile || '');
+    setVerifying(true);
+    try {
+      if (isSignup === 'true') {
+        // 1. Verify OTP only – reject random OTP. User already created by register(otp:'') on signup.
+        const verifyRes = await api.verifyOtp({ mobile: mob, otp: otpCode });
+        const verifyOk = verifyRes?.status === 'success' || verifyRes?.success === true ||
+          (typeof verifyRes?.status === 'string' && verifyRes.status.toLowerCase() === 'ok');
+        if (!verifyOk && !verifyRes?.token) {
+          showToast(verifyRes?.message || 'Invalid OTP. Please enter the code sent to your phone.', 'error');
+          return;
         }
-      } catch (err: any) {
-        showToast('Verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
+        // 2. Do NOT call register again – it would hit API twice and cause "Duplicate entry" (user created on first register).
+        // 3. Fetch user, set session, redirect
+        try {
+          const userData: any = await api.fetchData(mob);
+          const data = userData?.data ?? userData;
+          const raw = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? null;
+          const userid = normalizeUserid(mob, raw);
+          await setSession({ mobile: mob, userid, name: data?.name });
+          showToast(verifyRes?.message || 'Registration successful', 'success');
+          router.replace('/');
+        } catch (e) {
+          await setSession({ mobile: mob, userid: normalizeUserid(mob, null) });
+          showToast(verifyRes?.message || 'Registration successful', 'success');
+          router.replace('/');
+        }
+        return;
       }
+
+      // Login: verify_otp only
+      const res = await api.verifyOtp({ mobile: mob, otp: otpCode });
+      const ok = res?.status === 'success' || res?.success === true ||
+        (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (ok || res?.token) {
+        try {
+          const userData: any = await api.fetchData(mob);
+          const data = userData?.data ?? userData;
+          const raw = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? null;
+          const userid = normalizeUserid(mob, raw);
+          await setSession({ mobile: mob, userid, name: data?.name });
+          showToast(res?.message || 'Login successful', 'success');
+          router.replace('/');
+        } catch (err: any) {
+          await setSession({ mobile: mob, userid: normalizeUserid(mob, null) });
+          showToast(res?.message || 'Login successful', 'success');
+          router.replace('/');
+        }
+      } else {
+        showToast(res?.message || 'OTP verification failed', 'error');
+      }
+    } catch (err: any) {
+      if (err instanceof ApiError) {
+        console.log('OTP ApiError:', err.action, err.message, err.responseJson);
+      }
+      showToast('Verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
+    } finally {
+      setVerifying(false);
     }
   };
 
-  // If OTP was passed via URL (from registration response), autofill and verify
-  useEffect(() => {
-    if (!otpParam) return;
-    const code = String(otpParam).slice(0, 6);
-    if (!code) return;
-    const arr = code.split('');
-    while (arr.length < 6) arr.push('');
-    setOtp(arr);
-
-    if (code.length === 6) {
-      // small delay to let inputs render
-      const t = setTimeout(() => {
-        (async () => {
-          try {
-            // If coming from signup, call register API with OTP, otherwise call login
-            const res = isSignup === 'true'
-              ? await api.register({
-                  name: String(name || ''),
-                  mobile: String(mobile || ''),
-                  state: String(state || ''),
-                  district: String(district || ''),
-                  tehshil: String(tehshil || ''),
-                  city: String(city || ''),
-                  otp: code,
-                })
-              : await api.login({ mobile: String(mobile || ''), otp: code });
-            console.log('Auto OTP verify response:', res);
-
-            const ok = res?.status === 'success' || res?.success === true ||
-              (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
-
-            if (ok || res?.token) {
-              // Fetch user data to get the user ID
-              try {
-                const userData: any = await api.fetchData(String(mobile || ''));
-                console.log('Auto verify - User data response:', userData);
-                const data = userData?.data ?? userData;
-                const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? String(mobile || '');
-                console.log('Auto verify - Extracted userid from fetchData:', userid);
-                await setSession({ mobile: String(mobile || ''), userid: String(userid), name: data?.name });
-                showToast(res?.message || 'Login successful', 'success');
-                router.replace('/');
-              } catch (err: any) {
-                console.log('Auto verify - Failed to fetch user data:', err);
-                // Fallback: use mobile as userid
-                await setSession({ mobile: String(mobile || ''), userid: String(mobile || '') });
-                showToast(res?.message || 'Login successful', 'success');
-                router.replace('/');
-              }
-            } else {
-              showToast(res?.message || 'Auto verification failed', 'error');
-            }
-          } catch (err: any) {
-            showToast('Auto verification failed: ' + (err?.message || 'Invalid OTP'), 'error');
-          }
-        })();
-      }, 350);
-      return () => clearTimeout(t);
+  const handleResend = async () => {
+    if (resending || verifying) return;
+    const mob = String(mobile || '');
+    if (!mob) return;
+    setResending(true);
+    try {
+      if (isSignup === 'true') {
+        const res = await api.register({
+          name: String(name || ''),
+          mobile: mob,
+          state: String(state || ''),
+          district: String(district || ''),
+          tehshil: String(tehshil || ''),
+          city: String(city || ''),
+          otp: '',
+        });
+        const ok = res?.status === 'success' || res?.success === true ||
+          (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+        if (ok) showToast(res?.message || 'OTP sent again', 'success');
+        else showToast(res?.message || 'Failed to resend OTP', 'error');
+      } else {
+        const res = await api.login({ mobile: mob, otp: '' });
+        const ok = res?.status === 'success' || res?.success === true ||
+          (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+        if (ok) showToast(res?.message || 'OTP sent again', 'success');
+        else showToast(res?.message || 'Failed to resend OTP', 'error');
+      }
+    } catch (err: any) {
+      showToast('Failed to resend OTP: ' + (err?.message || 'Unknown error'), 'error');
+    } finally {
+      setResending(false);
     }
-  }, [otpParam, mobile, router]);
-
-  const handleResend = () => {
-    // Resend OTP logic
-    console.log('Resend OTP');
   };
 
   return (
@@ -175,14 +166,16 @@ export default function OtpScreen() {
           ))}
         </View>
 
-        <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleVerify}>
+        <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleVerify} disabled={verifying}>
           <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-            <Text style={styles.ctaText}>Verify</Text>
+            <Text style={styles.ctaText}>{verifying ? 'Verifying…' : 'Verify'}</Text>
           </LinearGradient>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.resend} onPress={handleResend}>
-          <Text style={styles.resendText}>Didn&apos;t receive code? <Text style={styles.resendLink}>Resend</Text></Text>
+        <TouchableOpacity style={styles.resend} onPress={handleResend} disabled={resending}>
+          <Text style={styles.resendText}>
+            Didn&apos;t receive code? <Text style={styles.resendLink}>{resending ? 'Sending…' : 'Resend'}</Text>
+          </Text>
         </TouchableOpacity>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -194,29 +187,58 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 24 },
   backButton: { marginTop: 10, marginBottom: 20 },
   header: { alignItems: 'center', marginBottom: 40 },
-  title: { fontSize: 28, fontWeight: '700', color: '#8B3F00', marginBottom: 8 },
-  subtitle: { color: '#A46A2C', textAlign: 'center' },
+  title: { 
+    fontSize: 32, 
+    fontWeight: '700', 
+    color: '#8B3F00', 
+    marginBottom: 10,
+    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
+    letterSpacing: 1,
+  },
+  subtitle: { 
+    color: '#A46A2C', 
+    textAlign: 'center',
+    fontSize: 15,
+    fontFamily: Platform.select({ ios: 'SF Pro Text', android: 'Roboto', default: 'System' }),
+    letterSpacing: 0.3,
+  },
   otpContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 40 },
   otpInput: {
-    width: 45,
-    height: 55,
-    borderWidth: 2,
-    borderColor: '#B88253',
-    borderRadius: 10,
+    width: 48,
+    height: 58,
+    borderWidth: 1.5,
+    borderColor: '#D4B896',
+    borderRadius: 14,
     textAlign: 'center',
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '600',
     color: '#333',
     backgroundColor: '#fff',
+    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   cta: { marginBottom: 20 },
   ctaBg: {
-    borderRadius: 26,
-    paddingVertical: 14,
+    borderRadius: 28,
+    paddingVertical: 16,
     alignItems: 'center',
   },
-  ctaText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  ctaText: { 
+    color: '#fff', 
+    fontWeight: '700', 
+    fontSize: 17,
+    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
+    letterSpacing: 0.5,
+  },
   resend: { alignItems: 'center' },
-  resendText: { color: '#666' },
-  resendLink: { color: '#8B3F00', fontWeight: '600' },
+  resendText: { 
+    color: '#666',
+    fontSize: 14,
+    fontFamily: Platform.select({ ios: 'SF Pro Text', android: 'Roboto', default: 'System' }),
+  },
+  resendLink: { color: '#E78600', fontWeight: '600' },
 });

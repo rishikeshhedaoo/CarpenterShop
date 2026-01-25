@@ -26,7 +26,7 @@ export default function RedeemSuccess() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar backgroundColor="#E78600" barStyle="light-content" />
-      <LinearGradient colors={["#edb464","#E78600"]} style={styles.header}>
+      <LinearGradient colors={["#edb464", "#E78600"]} style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backWrap}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </TouchableOpacity>
@@ -54,13 +54,13 @@ export default function RedeemSuccess() {
         </Text>
 
         <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={() => router.replace('/')}>
-          <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>
+          <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
             <Text style={styles.ctaText}>Back To Home</Text>
           </LinearGradient>
         </TouchableOpacity>
 
         <View style={styles.footerWrap}>
-          <Text style={styles.footer}>Carpenter&apos;s Shop</Text>
+          <Text style={styles.footer}>Kshitij</Text>
         </View>
       </View>
     </SafeAreaView>

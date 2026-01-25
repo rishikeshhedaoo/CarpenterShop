@@ -7,7 +7,8 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableO
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-import { setSession } from './session';
+import { ApiError } from './api';
+import { setSession, normalizeUserid } from './session';
 
 export default function LoginScreen() {
   const [phone, setPhone] = useState('');
@@ -47,15 +48,15 @@ export default function LoginScreen() {
           const userData: any = await api.fetchData(phone.trim());
           console.log('Login - User data response:', userData);
           const data = userData?.data ?? userData;
-          const userid = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? phone.trim();
-          console.log('Login - Extracted userid from fetchData:', userid);
-          await setSession({ mobile: phone.trim(), userid: String(userid), name: data?.name });
+          const raw = data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? null;
+          const userid = normalizeUserid(phone.trim(), raw);
+          await setSession({ mobile: phone.trim(), userid, name: data?.name });
           showToast(res?.message || 'Login successful', 'success');
           router.replace('/');
         } catch (err: any) {
           console.log('Login - Failed to fetch user data:', err);
           // Fallback: use mobile as userid
-          await setSession({ mobile: phone.trim(), userid: phone.trim() });
+          await setSession({ mobile: phone.trim(), userid: normalizeUserid(phone.trim(), null) });
           showToast(res?.message || 'Login successful', 'success');
           router.replace('/');
         }
@@ -64,11 +65,7 @@ export default function LoginScreen() {
 
       if (resOtp || ok) {
         showToast(res?.message || 'OTP sent', 'success');
-        if (resOtp) {
-          router.push(`/otp?mobile=${encodeURIComponent(phone.trim())}&otp=${encodeURIComponent(String(resOtp))}`);
-        } else {
-          router.push(`/otp?mobile=${encodeURIComponent(phone.trim())}`);
-        }
+        router.push(`/otp?mobile=${encodeURIComponent(phone.trim())}`);
         return;
       }
 
@@ -80,13 +77,23 @@ export default function LoginScreen() {
       showToast(res?.message || 'Login failed', 'error');
     } catch (err: any) {
       console.log('Login error:', err);
+      if (err instanceof ApiError) {
+        console.log('Login ApiError details:', {
+          status: err.status,
+          action: err.action,
+          message: err.message,
+          responseJson: err.responseJson,
+          responseText: err.responseText,
+        });
+      }
+
       const msg = err?.message || 'Unknown error';
       if (msg.includes('User Not Found') || msg.includes('user not found')) {
         showToast('User not found. Please create an account.', 'error');
       } else if (msg.includes('Network')) {
         showToast('Network error. Please check your internet connection.', 'error');
       } else {
-        showToast('Failed to login: ' + msg, 'error');
+        showToast('OTP request failed: ' + msg, 'error');
       }
     } finally {
       setLoading(false);
@@ -98,15 +105,16 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={styles.container}>
         <View style={styles.headerCircleWrap}>
           <Image source={require('@/assets/images/hammer.png')} style={styles.headerImage} contentFit="cover" />
-          <View style={styles.logoOverlay}>
-            <Text style={styles.logoText}>Carpenter&apos;s Shop</Text>
+          <View style={styles.companyNameOverlay}>
+            <Text style={styles.companyNameMain}>Kshitij</Text>
+            <Text style={styles.companyNameSub}>Enterprises</Text>
           </View>
         </View>
 
         <View style={styles.content}>
           <Text style={styles.hintRow}>
             <Text style={styles.coinsEmoji}>🪙</Text>
-            <Text style={styles.hintText}>  Shop and earn rewards!</Text>
+            <Text style={styles.hintText}>  Shop and earn reward</Text>
           </Text>
 
           <View style={styles.inputRow}>
@@ -168,20 +176,32 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  logoOverlay: {
+  companyNameOverlay: {
     position: 'absolute',
-    top: 0,
+    top: 60,
     left: 0,
     right: 0,
-    bottom: 0,
-    justifyContent: 'flex-start',
     alignItems: 'center',
-    paddingTop: 80,
+    zIndex: 1,
   },
-  logoText: {
+  companyNameMain: {
     color: '#fff',
-    fontSize: 34,
+    fontSize: 32,
     fontFamily: 'KaushanScript',
+    fontWeight: '600',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  companyNameSub: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500',
+    letterSpacing: 2,
+    marginTop: -4,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   content: {
     paddingHorizontal: 28,

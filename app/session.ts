@@ -6,6 +6,7 @@ type Session = {
   mobile?: string;
   name?: string;
   userid?: string;
+  upi_id?: string;
   [key: string]: any;
 };
 
@@ -43,4 +44,11 @@ export async function clearSession(): Promise<void> {
   }
 }
 
-export default { loadSession, getSession, setSession, clearSession };
+/** API expects userid like "USER_9109859319". Use this when storing from fetchData or fallback. */
+export function normalizeUserid(mobile: string, fromApi?: string | null): string {
+  const s = String(fromApi ?? '').trim();
+  if (/^USER_\d{10,15}$/i.test(s)) return s;
+  return `USER_${mobile}`;
+}
+
+export default { loadSession, getSession, setSession, clearSession, normalizeUserid };

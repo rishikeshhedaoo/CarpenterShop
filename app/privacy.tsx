@@ -60,7 +60,7 @@ export default function PrivacyScreen() {
         <Text style={styles.sectionTitle}>6. Contact Us</Text>
         <Text style={styles.paragraph}>
           If you have any questions about this Privacy Policy, please contact us at 
-          support@carpentershop.com.
+          support@kshitijenterprises.com.
         </Text>
       </ScrollView>
     </SafeAreaView>

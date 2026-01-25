@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
-import { getSession, loadSession } from './session';
+import { getSession, loadSession, setSession } from './session';
 
 type UserData = {
   id?: string;
@@ -26,43 +26,60 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [userData, setUserData] = useState<UserData | null>(null);
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        await loadSession();
-        const session = getSession();
-        const mobile = session?.mobile;
+  const fetchUserData = useCallback(async () => {
+    try {
+      setLoading(true);
+      await loadSession();
+      const session = getSession();
+      const mobile = session?.mobile;
 
-        if (!mobile) {
-          showToast('Please login first', 'error');
-          router.replace('/login');
-          return;
-        }
-
-        const res: any = await api.fetchData(String(mobile));
-        
-        // Handle different API response structures
-        const data = res?.data ?? res;
-        setUserData({
-          id: data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? mobile,
-          name: data?.name ?? data?.full_name ?? 'User',
-          mobile: data?.mobile ?? mobile,
-          email: data?.email ?? 'Not provided',
-          state: data?.state ?? data?.state_name ?? 'Not provided',
-          district: data?.district ?? data?.district_name ?? 'Not provided',
-          tehshil: data?.tehshil ?? data?.tehshil_name ?? 'Not provided',
-          city: data?.city ?? 'Not provided',
-          balance: data?.balance ?? data?.wallet?.balance ?? data?.Points ?? '0',
-        });
-      } catch (err: any) {
-        showToast('Failed to load profile: ' + (err?.message || 'Unknown error'), 'error');
-      } finally {
-        setLoading(false);
+      if (!mobile) {
+        showToast('Please login first', 'error');
+        router.replace('/login');
+        return;
       }
-    };
 
-    fetchUserData();
+      const res: any = await api.fetchData(String(mobile));
+
+      // Handle different API response structures
+      const data = res?.data ?? res;
+      
+      // Get UPI ID from API first (API returns UPIID), fallback to local storage
+      let upiId = data?.UPIID ?? data?.upi_id ?? data?.upiId ?? data?.upi ?? '';
+      if (!upiId) {
+        const s = getSession();
+        upiId = s?.upi_id ?? '';
+      }
+      if (upiId && session) {
+        try {
+          await setSession({ ...session, upi_id: upiId });
+        } catch (_) {}
+      }
+
+      setUserData({
+        id: data?.UID ?? data?.uid ?? data?.id ?? data?.user_id ?? mobile,
+        name: data?.name ?? data?.full_name ?? 'User',
+        mobile: data?.mobile ?? mobile,
+        email: data?.email ?? 'Not provided',
+        state: data?.state ?? data?.state_name ?? 'Not provided',
+        district: data?.district ?? data?.district_name ?? 'Not provided',
+        tehshil: data?.tehshil ?? data?.tehshil_name ?? 'Not provided',
+        city: data?.city ?? 'Not provided',
+        balance: data?.balance ?? data?.wallet?.balance ?? data?.Points ?? '0',
+        upi_id: upiId,
+      });
+    } catch (err: any) {
+      showToast('Failed to load profile: ' + (err?.message || 'Unknown error'), 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchUserData();
+    }, [fetchUserData])
+  );
 
   const ProfileItem = ({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) => (
     <View style={styles.profileItem}>
@@ -117,15 +134,31 @@ export default function ProfileScreen() {
 
           {/* Profile Details */}
           <Text style={styles.sectionTitle}>Personal Information</Text>
-          
+
           <View style={styles.detailsCard}>
             <ProfileItem icon="call" label="Mobile" value={userData?.mobile || 'Not provided'} />
             <View style={styles.divider} />
             <ProfileItem icon="mail" label="Email" value={userData?.email || 'Not provided'} />
+            <View style={styles.divider} />
+            <TouchableOpacity
+              style={styles.profileItem}
+              onPress={() => router.push('/upi-management')}
+            >
+              <View style={styles.profileItemIcon}>
+                <Ionicons name="wallet" size={22} color="#E9A13E" />
+              </View>
+              <View style={styles.profileItemContent}>
+                <Text style={styles.profileItemLabel}>UPI ID</Text>
+                <Text style={styles.profileItemValue}>
+                  {userData?.upi_id || userData?.upiId || userData?.upi || 'Not set - Tap to add'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#8B3F00" />
+            </TouchableOpacity>
           </View>
 
           <Text style={styles.sectionTitle}>Location</Text>
-          
+
           <View style={styles.detailsCard}>
             <ProfileItem icon="location" label="State" value={userData?.state || 'Not provided'} />
             <View style={styles.divider} />
@@ -138,7 +171,7 @@ export default function ProfileScreen() {
 
           {/* Footer */}
           <View style={styles.footerWrap}>
-            <Text style={styles.footer}>Carpenter&apos;s Shop</Text>
+            <Text style={styles.footer}>Kshitij Enterprises</Text>
           </View>
         </ScrollView>
       )}
@@ -160,7 +193,7 @@ const styles = StyleSheet.create({
   headerBack: { padding: 6, marginRight: 6 },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { marginTop: 12, color: '#8B3F00', fontSize: 16 },
+  loadingText: { marginTop: 12, color: '#8B3F00', fontSize: 14 },
   container: { padding: 20, paddingBottom: 40 },
   avatarSection: { alignItems: 'center', marginBottom: 20 },
   avatarCircle: {

@@ -164,7 +164,6 @@ export default function SignupScreen() {
 
       if (ok) {
         showToast(res?.message || 'Registration successful — OTP sent', 'success');
-        // Pass registration data to OTP screen
         const params = new URLSearchParams({
           mobile: phone,
           isSignup: 'true',
@@ -174,9 +173,6 @@ export default function SignupScreen() {
           tehshil: selectedTehsil.id,
           city: city,
         });
-        if (resOtp) {
-          params.append('otp', String(resOtp));
-        }
         router.push(`/otp?${params.toString()}`);
       } else {
         const errorMsg = res?.message || 'Registration failed';
@@ -199,7 +195,11 @@ export default function SignupScreen() {
           <View style={styles.headerCircleWrap}>
             <Image source={require('@/assets/images/hammer.png')} style={styles.headerImage} contentFit="cover" />
             <View style={styles.logoOverlay}>
-              <Text style={styles.logoText}>Carpenter&apos;s Shop</Text>
+              <Image 
+                source={require('@/assets/images/logo.png')} 
+                style={styles.logoImage} 
+                contentFit="contain"
+              />
             </View>
           </View>
 
@@ -363,10 +363,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 80,
   },
-  logoText: {
-    color: '#fff',
-    fontSize: 34,
-    fontFamily: 'KaushanScript',
+  logoImage: {
+    width: 120,
+    height: 120,
   },
   content: {
     paddingHorizontal: 28,

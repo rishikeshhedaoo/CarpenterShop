@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
 import api from './api';
+import { ApiError } from './api';
+import { getSession, loadSession, setSession } from './session';
 
 export default function RedeemScreen() {
   const router = useRouter();
@@ -14,6 +16,54 @@ export default function RedeemScreen() {
   const [upi, setUpi] = useState('');
   const [coinsToRedeem, setCoinsToRedeem] = useState('500');
   const [loading, setLoading] = useState(false);
+  const [showUpiInput, setShowUpiInput] = useState(false);
+  const [tempUpi, setTempUpi] = useState('');
+  const [upiStep, setUpiStep] = useState<'input' | 'otp'>('input');
+  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const otpInputs = useRef<TextInput[]>([]);
+
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        await loadSession();
+        const session = getSession();
+        const userMobile = session?.mobile;
+        
+        if (!userMobile) {
+          showToast('Please login first', 'error');
+          router.replace('/login');
+          return;
+        }
+
+        // Prefill from session
+        setName(session?.name || '');
+        setMobile(userMobile);
+
+        // Try to get UPI from API first (API returns UPIID), then session
+        try {
+          const res: any = await api.fetchData(userMobile);
+          const data = res?.data ?? res;
+          const upiId = data?.UPIID ?? data?.upi_id ?? data?.upiId ?? data?.upi ?? '';
+          if (upiId) {
+            setUpi(upiId);
+          } else {
+            const sessionUpi = session?.upi_id ?? '';
+            if (sessionUpi) setUpi(sessionUpi);
+            else setShowUpiInput(true);
+          }
+        } catch (err) {
+          const sessionUpi = session?.upi_id ?? '';
+          if (sessionUpi) setUpi(sessionUpi);
+          else setShowUpiInput(true);
+        }
+      } catch (err) {
+        console.log('Failed to load user data:', err);
+      }
+    };
+
+    loadUserData();
+  }, [router]);
 
   const handleRedeem = async () => {
     if (loading) return;
@@ -41,7 +91,7 @@ export default function RedeemScreen() {
 
       // Check if the response indicates success
       const ok = res?.status === 'success' || res?.success === true ||
-                 (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+        (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
 
       if (ok) {
         console.log('Redeem - Success! Navigating to success page');
@@ -69,16 +119,16 @@ export default function RedeemScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.header}>
+      <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backWrap}>
           <Ionicons name="chevron-back" size={22} color="#fff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Redeem</Text>
       </LinearGradient>
 
-      <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={{flex:1}}>
+      <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <Text style={styles.intro}>Fill form to get rewards</Text>
+          <Text style={styles.intro}>Redeem your coins</Text>
 
           <View style={styles.coinsCard}>
             <View style={styles.coinsLeft}>
@@ -96,18 +146,206 @@ export default function RedeemScreen() {
           </View>
           <Text style={styles.minCoinsHint}>Minimum 500 coins required</Text>
 
-          <TextInput style={styles.input} placeholder="Full Name" value={name} onChangeText={setName} placeholderTextColor="#999" />
-          <TextInput style={styles.input} placeholder="Mobile Number" value={mobile} onChangeText={setMobile} keyboardType="phone-pad" placeholderTextColor="#999" />
-          <TextInput style={styles.input} placeholder="UPI ID" value={upi} onChangeText={setUpi} placeholderTextColor="#999" />
+          {/* Prefilled Name */}
+          <View style={styles.prefilledCard}>
+            <Ionicons name="person" size={18} color="#8B3F00" style={styles.prefilledIcon} />
+            <View style={styles.prefilledContent}>
+              <Text style={styles.prefilledLabel}>Full Name</Text>
+              <Text style={styles.prefilledValue}>{name || 'Not available'}</Text>
+            </View>
+          </View>
+
+          {/* Prefilled Mobile */}
+          <View style={styles.prefilledCard}>
+            <Ionicons name="call" size={18} color="#8B3F00" style={styles.prefilledIcon} />
+            <View style={styles.prefilledContent}>
+              <Text style={styles.prefilledLabel}>Mobile Number</Text>
+              <Text style={styles.prefilledValue}>{mobile || 'Not available'}</Text>
+            </View>
+          </View>
+
+          {/* UPI ID Section */}
+          {upi && !showUpiInput ? (
+            <View style={styles.prefilledCard}>
+              <Ionicons name="wallet" size={18} color="#8B3F00" style={styles.prefilledIcon} />
+              <View style={styles.prefilledContent}>
+                <Text style={styles.prefilledLabel}>UPI ID</Text>
+                <Text style={styles.prefilledValue}>{upi}</Text>
+              </View>
+              <TouchableOpacity onPress={() => {
+                setShowUpiInput(true);
+                setTempUpi(upi);
+                setUpiStep('input');
+              }} style={styles.editButton}>
+                <Text style={styles.editButtonText}>Change</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.upiInputCard}>
+              <View style={styles.upiRow}>
+                <Ionicons name="wallet" size={18} color="#8B3F00" style={styles.prefilledIcon} />
+                <View style={styles.prefilledContent}>
+                  <Text style={styles.prefilledLabel}>UPI ID</Text>
+                  {upiStep === 'input' ? (
+                    <TextInput
+                      style={styles.upiInput}
+                      placeholder="Enter UPI ID (e.g., name@paytm)"
+                      value={tempUpi}
+                      onChangeText={setTempUpi}
+                      placeholderTextColor="#999"
+                      autoCapitalize="none"
+                      editable={!otpLoading}
+                    />
+                  ) : (
+                    <View style={styles.otpContainer}>
+                      {otp.map((digit, index) => (
+                        <TextInput
+                          key={index}
+                          ref={(ref) => {
+                            otpInputs.current[index] = ref!;
+                          }}
+                          style={styles.otpInput}
+                          value={digit}
+                          onChangeText={(value) => {
+                            if (value.length > 1) return;
+                            const newOtp = [...otp];
+                            newOtp[index] = value;
+                            setOtp(newOtp);
+                            if (value && index < 5) {
+                              otpInputs.current[index + 1]?.focus();
+                            }
+                          }}
+                          onKeyPress={(e) => {
+                            if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
+                              otpInputs.current[index - 1]?.focus();
+                            }
+                          }}
+                          keyboardType="numeric"
+                          maxLength={1}
+                          autoFocus={index === 0}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {upiStep === 'input' ? (
+                <View style={styles.upiActions}>
+                  {upi && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setShowUpiInput(false);
+                        setTempUpi('');
+                        setUpiStep('input');
+                      }}
+                      style={styles.cancelButton}
+                    >
+                      <Text style={styles.cancelButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!tempUpi.trim()) {
+                        showToast('Please enter UPI ID', 'error');
+                        return;
+                      }
+                      // Validate UPI format
+                      const upiRegex = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/;
+                      if (!upiRegex.test(tempUpi.trim())) {
+                        showToast('Please enter a valid UPI ID', 'error');
+                        return;
+                      }
+                      // Request OTP
+                      setOtpLoading(true);
+                      try {
+                        const res = await api.updateProfile({ mobile, otp: '' });
+                        const ok = res?.status === 'success' || res?.success === true;
+                        if (ok) {
+                          showToast(res?.message || 'OTP sent', 'success');
+                          setUpiStep('otp');
+                        } else {
+                          showToast(res?.message || 'Failed to send OTP', 'error');
+                        }
+                      } catch (err: any) {
+                        showToast('Failed to send OTP: ' + (err?.message || 'Unknown error'), 'error');
+                      } finally {
+                        setOtpLoading(false);
+                      }
+                    }}
+                    style={styles.addButton}
+                    disabled={otpLoading}
+                  >
+                    <Text style={styles.addButtonText}>
+                      {otpLoading ? 'Sending...' : upi ? 'Verify' : 'Add'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.upiActions}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setUpiStep('input');
+                      setOtp(['', '', '', '', '', '']);
+                    }}
+                    style={styles.cancelButton}
+                  >
+                    <Text style={styles.cancelButtonText}>Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      const otpCode = otp.join('');
+                      if (otpCode.length !== 6) {
+                        showToast('Please enter 6-digit OTP', 'error');
+                        return;
+                      }
+                      setOtpLoading(true);
+                      try {
+                        const res = await api.updateUpiId({ mobile, otp: otpCode, upi_id: tempUpi.trim() });
+                        const ok = res?.status === 'success' || res?.success === true;
+                        if (ok) {
+                          const updatedUpi = tempUpi.trim();
+                          setUpi(updatedUpi);
+                          // Save to local storage
+                          await loadSession();
+                          const session = getSession();
+                          if (session) {
+                            await setSession({ ...session, upi_id: updatedUpi });
+                          }
+                          setTempUpi('');
+                          setOtp(['', '', '', '', '', '']);
+                          setUpiStep('input');
+                          setShowUpiInput(false);
+                          showToast(res?.message || 'UPI ID updated successfully', 'success');
+                        } else {
+                          showToast(res?.message || 'Failed to update UPI ID', 'error');
+                        }
+                      } catch (err: any) {
+                        showToast('Failed to update UPI ID: ' + (err?.message || 'Invalid OTP'), 'error');
+                      } finally {
+                        setOtpLoading(false);
+                      }
+                    }}
+                    style={styles.addButton}
+                    disabled={otpLoading}
+                  >
+                    <Text style={styles.addButtonText}>
+                      {otpLoading ? 'Updating...' : 'Verify'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
 
           <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleRedeem}>
-            <LinearGradient colors={["#edb464ff","#E78600"]} style={styles.ctaBg}>
+            <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
               <Text style={styles.ctaText}>Redeem Coin</Text>
             </LinearGradient>
           </TouchableOpacity>
 
           <View style={styles.footerWrap}>
-            <Text style={styles.footer}>Carpenter&apos;s Shop</Text>
+            <Text style={styles.footer}>Kshitij</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -121,7 +359,7 @@ const styles = StyleSheet.create({
   backWrap: { padding: 6, marginRight: 8 },
   headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
   container: { padding: 20, paddingBottom: 40 },
-  intro: { color: '#8B3F00', fontWeight: '700', marginBottom: 12, fontSize:20 },
+  intro: { color: '#8B3F00', fontWeight: '700', marginBottom: 12, fontSize: 20 },
   coinsCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: '#B88253', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   coinsLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   coinsEmoji: { fontSize: 20, marginRight: 8 },
@@ -143,7 +381,75 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     marginLeft: 4,
   },
-  input: { backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 14, borderWidth: 1, borderColor: '#E6E2DF' },
+  prefilledCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E9A13E',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  prefilledIcon: { marginRight: 12 },
+  prefilledContent: { flex: 1 },
+  prefilledLabel: { fontSize: 12, color: '#8B3F00', marginBottom: 4, fontWeight: '600' },
+  prefilledValue: { fontSize: 16, color: '#5B3434', fontWeight: '500' },
+  editButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFF5E6',
+  },
+  editButtonText: { color: '#8B3F00', fontSize: 12, fontWeight: '600' },
+  upiInputCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: '#E9A13E',
+    borderStyle: 'dashed',
+    flexDirection: 'column',
+  },
+  upiRow: { flexDirection: 'row', alignItems: 'center' },
+  upiInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#5B3434',
+    paddingVertical: 4,
+  },
+  upiActions: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'flex-end', marginTop: 12 },
+  addButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#E9A13E',
+  },
+  addButtonText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  cancelButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#FFF5E6',
+  },
+  cancelButtonText: { color: '#8B3F00', fontSize: 13, fontWeight: '600' },
+  otpContainer: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  otpInput: {
+    width: 35,
+    height: 44,
+    borderWidth: 1.5,
+    borderColor: '#E9A13E',
+    borderRadius: 8,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#5B3434',
+    backgroundColor: '#fff',
+    paddingVertical: 0,
+    lineHeight: 22,
+    textAlignVertical: 'center',
+  },
   cta: { marginTop: 8 },
   ctaBg: { borderRadius: 26, paddingVertical: 14, alignItems: 'center' },
   ctaText: { color: '#fff', fontWeight: '700' },
