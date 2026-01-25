@@ -21,7 +21,10 @@ export default function RedeemScreen() {
   const [upiStep, setUpiStep] = useState<'input' | 'otp'>('input');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [otpLoading, setOtpLoading] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
   const otpInputs = useRef<TextInput[]>([]);
+  const requestOtpCalled = useRef(false);
+  const verifyOtpCalled = useRef(false);
 
   useEffect(() => {
     const loadUserData = async () => {
@@ -238,6 +241,9 @@ export default function RedeemScreen() {
                         setShowUpiInput(false);
                         setTempUpi('');
                         setUpiStep('input');
+                        requestOtpCalled.current = false;
+                        verifyOtpCalled.current = false;
+                        setOtpVerified(false);
                       }}
                       style={styles.cancelButton}
                     >
@@ -246,6 +252,10 @@ export default function RedeemScreen() {
                   )}
                   <TouchableOpacity
                     onPress={async () => {
+                      if (otpLoading || requestOtpCalled.current) {
+                        return; // Prevent duplicate calls
+                      }
+
                       if (!tempUpi.trim()) {
                         showToast('Please enter UPI ID', 'error');
                         return;
@@ -256,7 +266,8 @@ export default function RedeemScreen() {
                         showToast('Please enter a valid UPI ID', 'error');
                         return;
                       }
-                      // Request OTP
+                      // Request OTP - First: Call 'update_profile' with empty OTP
+                      requestOtpCalled.current = true;
                       setOtpLoading(true);
                       try {
                         const res = await api.updateProfile({ mobile, otp: '' });
@@ -264,11 +275,14 @@ export default function RedeemScreen() {
                         if (ok) {
                           showToast(res?.message || 'OTP sent', 'success');
                           setUpiStep('otp');
+                          verifyOtpCalled.current = false; // Reset for next step
                         } else {
                           showToast(res?.message || 'Failed to send OTP', 'error');
+                          requestOtpCalled.current = false; // Reset on error
                         }
                       } catch (err: any) {
                         showToast('Failed to send OTP: ' + (err?.message || 'Unknown error'), 'error');
+                        requestOtpCalled.current = false; // Reset on error
                       } finally {
                         setOtpLoading(false);
                       }
@@ -287,6 +301,9 @@ export default function RedeemScreen() {
                     onPress={() => {
                       setUpiStep('input');
                       setOtp(['', '', '', '', '', '']);
+                      requestOtpCalled.current = false; // Reset when going back
+                      verifyOtpCalled.current = false;
+                      setOtpVerified(false);
                     }}
                     style={styles.cancelButton}
                   >
@@ -294,14 +311,47 @@ export default function RedeemScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={async () => {
+                      if (otpLoading || verifyOtpCalled.current) {
+                        return; // Prevent duplicate calls
+                      }
+
                       const otpCode = otp.join('');
                       if (otpCode.length !== 6) {
                         showToast('Please enter 6-digit OTP', 'error');
                         return;
                       }
+
+                      if (!tempUpi.trim()) {
+                        showToast('UPI ID not found', 'error');
+                        return;
+                      }
+
+                      verifyOtpCalled.current = true;
                       setOtpLoading(true);
                       try {
-                        const res = await api.updateUpiId({ mobile, otp: otpCode, upi_id: tempUpi.trim() });
+                        // Second: Call 'verify_otp' API to verify OTP (not updateUpiId)
+                        const verifyRes = await api.verifyOtp({ mobile, otp: otpCode });
+                        console.log('Verify OTP (verify_otp) response:', verifyRes);
+                        
+                        const verifyOk = verifyRes?.status === 'success' || verifyRes?.success === true ||
+                          (typeof verifyRes?.status === 'string' && verifyRes.status.toLowerCase() === 'ok') ||
+                          verifyRes?.token;
+
+                        if (!verifyOk) {
+                          showToast(verifyRes?.message || 'Invalid OTP', 'error');
+                          verifyOtpCalled.current = false; // Reset on error
+                          setOtpLoading(false);
+                          return;
+                        }
+
+                        // OTP verified successfully, now update UPI
+                        setOtpVerified(true);
+                        showToast(verifyRes?.message || 'OTP verified successfully', 'success');
+
+                        // Third: Call 'updated' action with UPI ID (no OTP needed)
+                        const res = await api.updateUpiId({ mobile, otp: '', upi_id: tempUpi.trim() });
+                        console.log('Update UPI (updated) response:', res);
+                        
                         const ok = res?.status === 'success' || res?.success === true;
                         if (ok) {
                           const updatedUpi = tempUpi.trim();
@@ -316,12 +366,25 @@ export default function RedeemScreen() {
                           setOtp(['', '', '', '', '', '']);
                           setUpiStep('input');
                           setShowUpiInput(false);
+                          setOtpVerified(false);
+                          requestOtpCalled.current = false;
+                          verifyOtpCalled.current = false;
                           showToast(res?.message || 'UPI ID updated successfully', 'success');
                         } else {
                           showToast(res?.message || 'Failed to update UPI ID', 'error');
+                          verifyOtpCalled.current = false; // Reset on error
                         }
                       } catch (err: any) {
-                        showToast('Failed to update UPI ID: ' + (err?.message || 'Invalid OTP'), 'error');
+                        console.log('Verify/Update UPI error:', err);
+                        if (err instanceof ApiError) {
+                          console.log('ApiError details:', {
+                            status: err.status,
+                            action: err.action,
+                            message: err.message,
+                          });
+                        }
+                        showToast('Failed: ' + (err?.message || 'Invalid OTP or update failed'), 'error');
+                        verifyOtpCalled.current = false; // Reset on error
                       } finally {
                         setOtpLoading(false);
                       }
@@ -330,7 +393,7 @@ export default function RedeemScreen() {
                     disabled={otpLoading}
                   >
                     <Text style={styles.addButtonText}>
-                      {otpLoading ? 'Updating...' : 'Verify'}
+                      {otpLoading ? 'Verifying...' : 'Verify & Update'}
                     </Text>
                   </TouchableOpacity>
                 </View>

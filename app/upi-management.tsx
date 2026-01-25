@@ -14,10 +14,13 @@ export default function UpiManagementScreen() {
   const [currentUpi, setCurrentUpi] = useState<string>('');
   const [newUpi, setNewUpi] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [step, setStep] = useState<'input' | 'otp' | 'success'>('input');
+  const [step, setStep] = useState<'otp_request' | 'otp_verify' | 'upi_input' | 'success'>('otp_request');
   const [loading, setLoading] = useState(false);
   const [mobile, setMobile] = useState('');
+  const [otpVerified, setOtpVerified] = useState(false);
   const inputs = useRef<TextInput[]>([]);
+  const requestOtpCalled = useRef(false);
+  const verifyOtpCalled = useRef(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -77,6 +80,105 @@ export default function UpiManagementScreen() {
   };
 
   const handleRequestOtp = async () => {
+    if (loading || requestOtpCalled.current) {
+      return; // Prevent duplicate calls
+    }
+
+    if (!mobile) {
+      showToast('Mobile number not found', 'error');
+      return;
+    }
+
+    requestOtpCalled.current = true;
+    setLoading(true);
+    try {
+      // First: Call 'update_profile' with empty OTP - this sends OTP
+      const res = await api.updateProfile({ mobile, otp: '' });
+      console.log('Request OTP (update_profile) response:', res);
+
+      const ok = res?.status === 'success' || res?.success === true ||
+        (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (ok) {
+        showToast(res?.message || 'OTP sent to your mobile', 'success');
+        setStep('otp_verify');
+        verifyOtpCalled.current = false; // Reset for next step
+      } else {
+        showToast(res?.message || 'Failed to send OTP', 'error');
+        requestOtpCalled.current = false; // Reset on error
+      }
+    } catch (err: any) {
+      console.log('Request OTP error:', err);
+      if (err instanceof ApiError) {
+        console.log('Request OTP ApiError details:', {
+          status: err.status,
+          action: err.action,
+          message: err.message,
+          responseJson: err.responseJson,
+          responseText: err.responseText,
+        });
+      }
+      showToast('Failed to send OTP: ' + (err?.message || 'Unknown error'), 'error');
+      requestOtpCalled.current = false; // Reset on error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (loading || verifyOtpCalled.current) {
+      return; // Prevent duplicate calls
+    }
+
+    const otpCode = otp.join('');
+    if (otpCode.length !== 6) {
+      showToast('Please enter 6-digit OTP', 'error');
+      return;
+    }
+
+    if (!mobile) {
+      showToast('Mobile number not found', 'error');
+      return;
+    }
+
+    verifyOtpCalled.current = true;
+    setLoading(true);
+    try {
+      // Second: Call 'verify_otp' API to verify OTP (not update_profile)
+      const res = await api.verifyOtp({ mobile, otp: otpCode });
+      console.log('Verify OTP (verify_otp) response:', res);
+
+      const ok = res?.status === 'success' || res?.success === true ||
+        (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
+
+      if (ok) {
+        setOtpVerified(true);
+        showToast(res?.message || 'OTP verified successfully', 'success');
+        setStep('upi_input');
+        setOtp(['', '', '', '', '', '']); // Clear OTP fields
+      } else {
+        showToast(res?.message || 'Invalid OTP', 'error');
+        verifyOtpCalled.current = false; // Reset on error
+      }
+    } catch (err: any) {
+      console.log('Verify OTP error:', err);
+      if (err instanceof ApiError) {
+        console.log('Verify OTP ApiError details:', {
+          status: err.status,
+          action: err.action,
+          message: err.message,
+          responseJson: err.responseJson,
+          responseText: err.responseText,
+        });
+      }
+      showToast('Invalid OTP: ' + (err?.message || 'Please try again'), 'error');
+      verifyOtpCalled.current = false; // Reset on error
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateUpi = async () => {
     if (!newUpi.trim()) {
       showToast('Please enter UPI ID', 'error');
       return;
@@ -92,55 +194,16 @@ export default function UpiManagementScreen() {
       return;
     }
 
-    setLoading(true);
-    try {
-      // Request OTP for update_profile
-      const res = await api.updateProfile({ mobile, otp: '' });
-      console.log('Update profile OTP response:', res);
-
-      const ok = res?.status === 'success' || res?.success === true ||
-        (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
-
-      if (ok) {
-        showToast(res?.message || 'OTP sent to your mobile', 'success');
-        setStep('otp');
-      } else {
-        showToast(res?.message || 'Failed to send OTP', 'error');
-      }
-    } catch (err: any) {
-      console.log('Request OTP error:', err);
-      if (err instanceof ApiError) {
-        console.log('Update Profile ApiError details:', {
-          status: err.status,
-          action: err.action,
-          message: err.message,
-          responseJson: err.responseJson,
-          responseText: err.responseText,
-        });
-      }
-      showToast('Failed to send OTP: ' + (err?.message || 'Unknown error'), 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyAndUpdate = async () => {
-    const otpCode = otp.join('');
-    if (otpCode.length !== 6) {
-      showToast('Please enter 6-digit OTP', 'error');
-      return;
-    }
-
-    if (!mobile) {
-      showToast('Mobile number not found', 'error');
+    if (!otpVerified) {
+      showToast('Please verify OTP first', 'error');
       return;
     }
 
     setLoading(true);
     try {
-      // Verify OTP and update UPI ID
-      const res = await api.updateUpiId({ mobile, otp: otpCode, upi_id: newUpi.trim() });
-      console.log('Update UPI response:', res);
+      // Third: Call 'updated' action with UPI ID - this updates UPI
+      const res = await api.updateUpiId({ mobile, otp: '', upi_id: newUpi.trim() });
+      console.log('Update UPI (updated) response:', res);
 
       const ok = res?.status === 'success' || res?.success === true ||
         (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
@@ -181,11 +244,12 @@ export default function UpiManagementScreen() {
           responseText: err.responseText,
         });
       }
-      showToast('Failed to update UPI ID: ' + (err?.message || 'Invalid OTP'), 'error');
+      showToast('Failed to update UPI ID: ' + (err?.message || 'Unknown error'), 'error');
     } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -202,7 +266,91 @@ export default function UpiManagementScreen() {
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.container}
       >
-        {step === 'input' && (
+        {step === 'otp_request' && (
+          <View style={styles.content}>
+            <View style={styles.currentUpiCard}>
+              <Text style={styles.currentUpiLabel}>Current UPI ID</Text>
+              <Text style={styles.currentUpiValue}>
+                {currentUpi || 'Not set'}
+              </Text>
+            </View>
+
+            <View style={styles.infoSection}>
+              <Text style={styles.infoTitle}>Verify Your Identity</Text>
+              <Text style={styles.infoText}>
+                To update your UPI ID, we need to verify your identity first. 
+                An OTP will be sent to {mobile}
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.cta}
+              activeOpacity={0.85}
+              onPress={handleRequestOtp}
+              disabled={loading}
+            >
+              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
+                <Text style={styles.ctaText}>
+                  {loading ? 'Sending OTP...' : 'Send OTP'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {step === 'otp_verify' && (
+          <View style={styles.content}>
+            <Text style={styles.otpTitle}>Verify OTP</Text>
+            <Text style={styles.otpSubtitle}>
+              Enter the 6-digit code sent to {mobile}
+            </Text>
+
+            <View style={styles.otpContainer}>
+              {otp.map((digit, index) => (
+                <TextInput
+                  key={index}
+                  ref={(ref) => {
+                    inputs.current[index] = ref!;
+                  }}
+                  style={styles.otpInput}
+                  value={digit}
+                  onChangeText={(value) => handleOtpChange(value, index)}
+                  onKeyPress={(e) => handleKeyPress(e, index)}
+                  keyboardType="numeric"
+                  maxLength={1}
+                  autoFocus={index === 0}
+                />
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.cta}
+              activeOpacity={0.85}
+              onPress={handleVerifyOtp}
+              disabled={loading}
+            >
+              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
+                <Text style={styles.ctaText}>
+                  {loading ? 'Verifying...' : 'Verify OTP'}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => {
+                setStep('otp_request');
+                setOtp(['', '', '', '', '', '']);
+                requestOtpCalled.current = false; // Reset when going back
+                verifyOtpCalled.current = false;
+              }}
+            >
+              <Text style={styles.backButtonText}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {step === 'upi_input' && (
           <View style={styles.content}>
             <View style={styles.currentUpiCard}>
               <Text style={styles.currentUpiLabel}>Current UPI ID</Text>
@@ -235,52 +383,12 @@ export default function UpiManagementScreen() {
             <TouchableOpacity
               style={styles.cta}
               activeOpacity={0.85}
-              onPress={handleRequestOtp}
+              onPress={handleUpdateUpi}
               disabled={loading}
             >
               <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
                 <Text style={styles.ctaText}>
-                  {loading ? 'Sending OTP...' : 'Send OTP'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {step === 'otp' && (
-          <View style={styles.content}>
-            <Text style={styles.otpTitle}>Verify OTP</Text>
-            <Text style={styles.otpSubtitle}>
-              Enter the 6-digit code sent to {mobile}
-            </Text>
-
-            <View style={styles.otpContainer}>
-              {otp.map((digit, index) => (
-                <TextInput
-                  key={index}
-                  ref={(ref) => {
-                    inputs.current[index] = ref!;
-                  }}
-                  style={styles.otpInput}
-                  value={digit}
-                  onChangeText={(value) => handleOtpChange(value, index)}
-                  onKeyPress={(e) => handleKeyPress(e, index)}
-                  keyboardType="numeric"
-                  maxLength={1}
-                  autoFocus={index === 0}
-                />
-              ))}
-            </View>
-
-            <TouchableOpacity
-              style={styles.cta}
-              activeOpacity={0.85}
-              onPress={handleVerifyAndUpdate}
-              disabled={loading}
-            >
-              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-                <Text style={styles.ctaText}>
-                  {loading ? 'Updating...' : 'Verify & Update'}
+                  {loading ? 'Updating...' : 'Update UPI ID'}
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
@@ -288,11 +396,12 @@ export default function UpiManagementScreen() {
             <TouchableOpacity
               style={styles.backButton}
               onPress={() => {
-                setStep('input');
-                setOtp(['', '', '', '', '', '']);
+                setStep('otp_verify');
+                setNewUpi('');
+                verifyOtpCalled.current = false; // Reset when going back
               }}
             >
-              <Text style={styles.backButtonText}>Change UPI ID</Text>
+              <Text style={styles.backButtonText}>Back to OTP</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -383,6 +492,9 @@ const styles = StyleSheet.create({
   },
   backButton: { marginTop: 16, alignItems: 'center' },
   backButtonText: { color: '#8B3F00', fontWeight: '600', fontSize: 14 },
+  infoSection: { marginBottom: 24, padding: 20, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#B88253' },
+  infoTitle: { fontSize: 18, fontWeight: '700', color: '#8B3F00', marginBottom: 12 },
+  infoText: { fontSize: 14, color: '#666', lineHeight: 20 },
   successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   successTitle: { fontSize: 24, fontWeight: '700', color: '#5B3434', marginTop: 16, marginBottom: 8 },
   successSubtitle: { fontSize: 16, color: '#666', textAlign: 'center' },
