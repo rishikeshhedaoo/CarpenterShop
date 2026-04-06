@@ -1,12 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
-import api from './api';
-import { ApiError } from './api';
+import api, { ApiError } from './api';
 import { getSession, loadSession, setSession } from './session';
 
 export default function UpiManagementScreen() {
@@ -253,14 +251,14 @@ export default function UpiManagementScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <LinearGradient colors={["#edb464", "#E78600"]} style={styles.header}>
+      <View style={styles.header}>
         <View style={styles.headerInner}>
           <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
-            <Ionicons name="chevron-back" size={22} color="#fff" />
+            <Ionicons name="chevron-back" size={22} color="#111827" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Manage UPI ID</Text>
         </View>
-      </LinearGradient>
+      </View>
 
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
@@ -289,11 +287,9 @@ export default function UpiManagementScreen() {
               onPress={handleRequestOtp}
               disabled={loading}
             >
-              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-                <Text style={styles.ctaText}>
-                  {loading ? 'Sending OTP...' : 'Send OTP'}
-                </Text>
-              </LinearGradient>
+              <Text style={styles.ctaText}>
+                {loading ? 'Sending OTP...' : 'Send OTP'}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -329,11 +325,9 @@ export default function UpiManagementScreen() {
               onPress={handleVerifyOtp}
               disabled={loading}
             >
-              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-                <Text style={styles.ctaText}>
-                  {loading ? 'Verifying...' : 'Verify OTP'}
-                </Text>
-              </LinearGradient>
+              <Text style={styles.ctaText}>
+                {loading ? 'Verifying...' : 'Verify OTP'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -386,11 +380,9 @@ export default function UpiManagementScreen() {
               onPress={handleUpdateUpi}
               disabled={loading}
             >
-              <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-                <Text style={styles.ctaText}>
-                  {loading ? 'Updating...' : 'Update UPI ID'}
-                </Text>
-              </LinearGradient>
+              <Text style={styles.ctaText}>
+                {loading ? 'Updating...' : 'Update UPI ID'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -423,79 +415,75 @@ export default function UpiManagementScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8F6F4' },
+  safe: { flex: 1, backgroundColor: '#F3F4F6' },
   header: {
-    height: 96,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    paddingTop: 22,
+    height: 64,
+    backgroundColor: '#fff',
     paddingHorizontal: 16,
     justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
   headerInner: { flexDirection: 'row', alignItems: 'center' },
   headerBack: { padding: 6, marginRight: 6 },
-  headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  headerTitle: { color: '#111827', fontSize: 20, fontWeight: '700' },
   container: { flex: 1, padding: 24 },
   content: { flex: 1 },
   currentUpiCard: {
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 20,
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: '#E9A13E',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    borderColor: '#E5E7EB',
   },
-  currentUpiLabel: { fontSize: 14, color: '#8B3F00', marginBottom: 8 },
-  currentUpiValue: { fontSize: 18, fontWeight: '600', color: '#5B3434' },
+  currentUpiLabel: { fontSize: 14, color: '#6B7280', marginBottom: 8 },
+  currentUpiValue: { fontSize: 18, fontWeight: '600', color: '#111827' },
   inputSection: { marginBottom: 24 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#8B3F00', marginBottom: 16 },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 16 },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    borderRadius: 30,
-    borderWidth: 2,
-    borderColor: '#B88253',
-    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    paddingVertical: 10,
     paddingHorizontal: 12,
     marginBottom: 8,
   },
   inputIcon: { width: 28, alignItems: 'center' },
   input: { flex: 1, paddingLeft: 12, color: '#333', fontSize: 16 },
   hintText: { fontSize: 12, color: '#666', paddingHorizontal: 4 },
-  cta: { marginTop: 20 },
-  ctaBg: {
-    borderRadius: 26,
+  cta: {
+    marginTop: 20,
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
+    backgroundColor: '#111827',
   },
   ctaText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  otpTitle: { fontSize: 24, fontWeight: '700', color: '#8B3F00', textAlign: 'center', marginBottom: 8 },
+  otpTitle: { fontSize: 24, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
   otpSubtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 32 },
   otpContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32 },
   otpInput: {
     width: 45,
     height: 55,
-    borderWidth: 2,
-    borderColor: '#B88253',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
     borderRadius: 10,
     textAlign: 'center',
     fontSize: 24,
     fontWeight: '600',
-    color: '#333',
+    color: '#111827',
     backgroundColor: '#fff',
   },
   backButton: { marginTop: 16, alignItems: 'center' },
-  backButtonText: { color: '#8B3F00', fontWeight: '600', fontSize: 14 },
-  infoSection: { marginBottom: 24, padding: 20, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#B88253' },
-  infoTitle: { fontSize: 18, fontWeight: '700', color: '#8B3F00', marginBottom: 12 },
+  backButtonText: { color: '#111827', fontWeight: '600', fontSize: 14 },
+  infoSection: { marginBottom: 24, padding: 20, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB' },
+  infoTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 12 },
   infoText: { fontSize: 14, color: '#666', lineHeight: 20 },
   successContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  successTitle: { fontSize: 24, fontWeight: '700', color: '#5B3434', marginTop: 16, marginBottom: 8 },
+  successTitle: { fontSize: 24, fontWeight: '700', color: '#111827', marginTop: 16, marginBottom: 8 },
   successSubtitle: { fontSize: 16, color: '#666', textAlign: 'center' },
 });

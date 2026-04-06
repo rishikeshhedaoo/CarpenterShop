@@ -1,13 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '../components/toast';
-import api from './api';
-import { ApiError } from './api';
-import { setSession, normalizeUserid } from './session';
+import api, { ApiError } from './api';
+import { normalizeUserid, setSession } from './session';
 
 export default function OtpScreen() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -140,7 +138,7 @@ export default function OtpScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={styles.container}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#8B3F00" />
+          <Ionicons name="arrow-back" size={24} color="#111827" />
         </TouchableOpacity>
 
         <View style={styles.header}>
@@ -167,9 +165,7 @@ export default function OtpScreen() {
         </View>
 
         <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleVerify} disabled={verifying}>
-          <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-            <Text style={styles.ctaText}>{verifying ? 'Verifying…' : 'Verify'}</Text>
-          </LinearGradient>
+          <Text style={styles.ctaText}>{verifying ? 'Verifying…' : 'Verify'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.resend} onPress={handleResend} disabled={resending}>
@@ -183,62 +179,50 @@ export default function OtpScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8F6F4' },
+  safe: { flex: 1, backgroundColor: '#F3F4F6' },
   container: { flex: 1, padding: 24 },
   backButton: { marginTop: 10, marginBottom: 20 },
   header: { alignItems: 'center', marginBottom: 40 },
   title: { 
-    fontSize: 32, 
+    fontSize: 28,
     fontWeight: '700', 
-    color: '#8B3F00', 
+    color: '#111827',
     marginBottom: 10,
-    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
-    letterSpacing: 1,
   },
   subtitle: { 
-    color: '#A46A2C', 
+    color: '#6B7280', 
     textAlign: 'center',
     fontSize: 15,
-    fontFamily: Platform.select({ ios: 'SF Pro Text', android: 'Roboto', default: 'System' }),
-    letterSpacing: 0.3,
   },
   otpContainer: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 40 },
   otpInput: {
     width: 48,
     height: 58,
-    borderWidth: 1.5,
-    borderColor: '#D4B896',
-    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 10,
     textAlign: 'center',
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: '600',
-    color: '#333',
+    color: '#111827',
     backgroundColor: '#fff',
-    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  cta: { marginBottom: 20 },
-  ctaBg: {
-    borderRadius: 28,
+  cta: {
+    marginBottom: 20,
+    borderRadius: 10,
     paddingVertical: 16,
     alignItems: 'center',
+    backgroundColor: '#111827',
   },
   ctaText: { 
     color: '#fff', 
     fontWeight: '700', 
     fontSize: 17,
-    fontFamily: Platform.select({ ios: 'SF Pro Display', android: 'Roboto', default: 'System' }),
-    letterSpacing: 0.5,
   },
   resend: { alignItems: 'center' },
   resendText: { 
     color: '#666',
     fontSize: 14,
-    fontFamily: Platform.select({ ios: 'SF Pro Text', android: 'Roboto', default: 'System' }),
   },
-  resendLink: { color: '#E78600', fontWeight: '600' },
+  resendLink: { color: '#111827', fontWeight: '600' },
 });

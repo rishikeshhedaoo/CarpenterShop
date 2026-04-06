@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -25,13 +24,13 @@ export default function RedeemSuccess() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar backgroundColor="#E78600" barStyle="light-content" />
-      <LinearGradient colors={["#edb464", "#E78600"]} style={styles.header}>
+      <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backWrap}>
-          <Ionicons name="chevron-back" size={22} color="#fff" />
+          <Ionicons name="chevron-back" size={22} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Redeem</Text>
-      </LinearGradient>
+      </View>
 
       <View style={styles.content}>
         <Animated.View style={[styles.ring, { transform: [{ scale: ring }] }]}>
@@ -54,9 +53,7 @@ export default function RedeemSuccess() {
         </Text>
 
         <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={() => router.replace('/')}>
-          <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-            <Text style={styles.ctaText}>Back To Home</Text>
-          </LinearGradient>
+          <Text style={styles.ctaText}>Back To Home</Text>
         </TouchableOpacity>
 
         <View style={styles.footerWrap}>
@@ -68,18 +65,18 @@ export default function RedeemSuccess() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  safe: { flex: 1, backgroundColor: '#F3F4F6' },
   header: {
-    height: 90,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    paddingTop: 18,
+    height: 64,
+    backgroundColor: '#fff',
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
   backWrap: { padding: 6, marginRight: 8 },
-  headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  headerTitle: { color: '#111827', fontSize: 20, fontWeight: '700' },
   content: { flex: 1, alignItems: 'center', paddingTop: 40 },
   ring: {
     width: 220,
@@ -103,11 +100,10 @@ const styles = StyleSheet.create({
   verified: { color: '#12B76A', marginTop: 12, fontWeight: '700' },
   coinsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16 },
   coinsEmoji: { fontSize: 28 },
-  coinsAmount: { color: '#8B3F00', fontWeight: '700', marginLeft: 8 },
-  coinsText: { color: '#8B3F00', marginTop: 6, fontWeight: '600', textAlign: 'center', paddingHorizontal: 36 },
-  cta: { marginTop: 26, width: '70%' },
-  ctaBg: { paddingVertical: 12, borderRadius: 26, alignItems: 'center' },
+  coinsAmount: { color: '#111827', fontWeight: '700', marginLeft: 8 },
+  coinsText: { color: '#374151', marginTop: 6, fontWeight: '600', textAlign: 'center', paddingHorizontal: 36 },
+  cta: { marginTop: 26, width: '70%', paddingVertical: 12, borderRadius: 10, alignItems: 'center', backgroundColor: '#111827' },
   ctaText: { color: '#fff', fontWeight: '700' },
   footerWrap: { flex: 1, justifyContent: 'flex-end', paddingBottom: 24 },
-  footer: { color: '#8B3F00', fontSize: 22, fontFamily: 'KaushanScript', textAlign: 'center' },
+  footer: { color: '#6B7280', fontSize: 14, textAlign: 'center' },
 });

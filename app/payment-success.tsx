@@ -1,18 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import {
-  Animated,
-  Easing,
-  Platform,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
+    Animated,
+    Easing,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    useWindowDimensions,
+    View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -62,18 +60,18 @@ export default function PaymentSuccess() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar backgroundColor="#E78600" barStyle="light-content" />
-      <LinearGradient colors={["#edb464", "#E78600"]} style={styles.header}>
+      <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.replace('/')}
           style={styles.backBtn}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+          <Ionicons name="arrow-back" size={22} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Success</Text>
         <View style={styles.headerSpacer} />
-      </LinearGradient>
+      </View>
 
       <ScrollView
         style={styles.scroll}
@@ -133,15 +131,10 @@ export default function PaymentSuccess() {
             activeOpacity={0.88}
             onPress={() => router.replace('/')}
           >
-            <LinearGradient
-              colors={["#edb464", "#E78600"]}
-              style={styles.ctaGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-            >
+            <View style={styles.ctaGradient}>
               <Text style={[styles.ctaText, isSmall && styles.ctaTextSmall]}>Back to home</Text>
               <Ionicons name="arrow-forward" size={18} color="#fff" style={{ marginLeft: 8 }} />
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </Animated.View>
 
@@ -159,36 +152,28 @@ export default function PaymentSuccess() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#F8F6F4',
+    backgroundColor: '#F3F4F6',
   },
   header: {
-    height: 52,
+    height: 64,
+    backgroundColor: '#fff',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#8B3F00',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.2,
-        shadowRadius: 6,
-      },
-      android: { elevation: 6 },
-    }),
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
   backBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#fff',
+    color: '#111827',
     fontSize: 17,
     fontWeight: '700',
     letterSpacing: 0.3,
@@ -208,16 +193,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E9A13E',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#8B3F00',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 12,
-      },
-      android: { elevation: 8 },
-    }),
+    borderColor: '#E5E7EB',
   },
   iconWrap: {
     marginBottom: 20,
@@ -226,23 +202,23 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#FFF5E6',
+    backgroundColor: '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#E9A13E',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   title: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#5B3434',
+    color: '#111827',
     letterSpacing: 0.2,
     marginBottom: 6,
   },
   titleSmall: { fontSize: 20 },
   subtitle: {
     fontSize: 15,
-    color: '#8B3F00',
+    color: '#374151',
     fontWeight: '500',
     marginBottom: 24,
   },
@@ -257,13 +233,13 @@ const styles = StyleSheet.create({
   coinsVal: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#8B3F00',
+    color: '#111827',
     letterSpacing: 0.5,
   },
   coinsValSmall: { fontSize: 24 },
   coinsLabel: {
     fontSize: 15,
-    color: '#5B3434',
+    color: '#374151',
     fontWeight: '600',
   },
   coinsLabelSmall: { fontSize: 14 },
@@ -277,16 +253,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
-    borderRadius: 14,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#8B3F00',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-      },
-      android: { elevation: 6 },
-    }),
+    borderRadius: 10,
+    backgroundColor: '#111827',
   },
   ctaText: {
     color: '#fff',
@@ -302,9 +270,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerText: {
-    color: '#8B3F00',
-    fontSize: 19,
-    fontFamily: 'KaushanScript',
+    color: '#6B7280',
+    fontSize: 14,
   },
   footerTextSmall: { fontSize: 17 },
 });
