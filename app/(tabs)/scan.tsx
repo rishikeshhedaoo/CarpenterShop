@@ -85,24 +85,51 @@ export default function ScanScreen() {
 
       const ok = res?.status === 'success' || res?.success === true ||
         (typeof res?.status === 'string' && res.status.toLowerCase() === 'ok');
-      const msg = (res?.message ?? res?.error ?? '').toLowerCase();
+      const rawMessage = res?.message ?? res?.error ?? '';
+      const msg = String(rawMessage).toLowerCase();
+      const awardedPoints =
+        typeof rawMessage === 'number'
+          ? String(rawMessage)
+          : (typeof rawMessage === 'string' && /^\d+$/.test(rawMessage.trim()))
+            ? rawMessage.trim()
+            : null;
       const alreadyScanned = /already|duplicate|already.?scan/i.test(msg) ||
         (typeof res?.already_scanned !== 'undefined' && res.already_scanned);
 
       if (ok && !alreadyScanned) {
-        showToast(res?.message || 'Scan successful!', 'success');
-        router.replace('/payment-success');
+        const successMessage =
+          typeof rawMessage === 'number'
+            ? `Scan successful! +${rawMessage} points`
+            : (typeof rawMessage === 'string' && rawMessage.trim())
+              ? rawMessage
+              : 'Scan successful!';
+        showToast(successMessage, 'success');
+        router.replace(
+          awardedPoints
+            ? (`/payment-success?points=${encodeURIComponent(awardedPoints)}` as any)
+            : '/payment-success'
+        );
         return;
       }
 
       if (ok && alreadyScanned) {
         setProcessing(false);
-        setError(res?.message || 'This QR code was already scanned. Coins were not added again.');
+        setError(
+          (typeof rawMessage === 'string' && rawMessage.trim())
+            ? rawMessage
+            : 'This QR code was already scanned. Points were not added again.'
+        );
         return;
       }
 
       setProcessing(false);
-      setError(res?.message || res?.error || 'QR code validation failed. Please try a different code.');
+      setError(
+        (typeof rawMessage === 'string' && rawMessage.trim())
+          ? rawMessage
+          : (typeof res?.error === 'string' && res.error.trim())
+            ? res.error
+            : 'QR code validation failed. Please try a different code.'
+      );
     } catch (err: unknown) {
       console.log('QR Scan error:', err);
       let errorMessage = 'An unexpected error occurred.';

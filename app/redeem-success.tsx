@@ -38,7 +38,7 @@ export default function RedeemSuccess() {
             <View style={styles.checkCircle}>
               <Ionicons name="checkmark" size={48} color="#0AA45E" />
             </View>
-            <Text style={styles.verified}>Coins Redeemed</Text>
+            <Text style={styles.verified}>Points Redeemed</Text>
           </Animated.View>
         </Animated.View>
 

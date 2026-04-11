@@ -82,8 +82,8 @@ export default function RedeemScreen() {
 
     const coins = parseInt(coinsToRedeem);
     if (isNaN(coins) || coins < 500) {
-      console.log('Redeem - Validation failed: insufficient coins');
-      return showToast('Minimum 500 coins required to redeem', 'error');
+      console.log('Redeem - Validation failed: insufficient points');
+      return showToast('Minimum 500 points required to redeem', 'error');
     }
 
     setLoading(true);
@@ -131,12 +131,12 @@ export default function RedeemScreen() {
 
       <KeyboardAvoidingView behavior={Platform.select({ ios: 'padding', android: undefined })} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <Text style={styles.intro}>Redeem your coins</Text>
+          <Text style={styles.intro}>Redeem your points</Text>
 
           <View style={styles.coinsCard}>
             <View style={styles.coinsLeft}>
               <Text style={styles.coinsEmoji}>🪙</Text>
-              <Text style={styles.coinsLabel}>Coins to redeem</Text>
+              <Text style={styles.coinsLabel}>Points to redeem</Text>
             </View>
             <TextInput
               style={styles.coinsInput}
@@ -147,7 +147,7 @@ export default function RedeemScreen() {
               placeholderTextColor="#999"
             />
           </View>
-          <Text style={styles.minCoinsHint}>Minimum 500 coins required</Text>
+          <Text style={styles.minCoinsHint}>Minimum 500 points required</Text>
 
           {/* Prefilled Name */}
           <View style={styles.prefilledCard}>
@@ -403,7 +403,7 @@ export default function RedeemScreen() {
 
           <TouchableOpacity style={styles.cta} activeOpacity={0.85} onPress={handleRedeem}>
             <LinearGradient colors={["#edb464ff", "#E78600"]} style={styles.ctaBg}>
-              <Text style={styles.ctaText}>Redeem Coin</Text>
+              <Text style={styles.ctaText}>Redeem Points</Text>
             </LinearGradient>
           </TouchableOpacity>
 

@@ -4,36 +4,166 @@ import { showToast } from '@/components/toast';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+type HomeAdItem = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  image?: string;
+  link?: string;
+  points?: string;
+  price?: string;
+};
+
+function normalizeAdsResponse(res: any): HomeAdItem[] {
+  const source =
+    (Array.isArray(res?.ads) && res.ads) ||
+    (Array.isArray(res?.data?.ads) && res.data.ads) ||
+    (Array.isArray(res?.data) && res.data) ||
+    (Array.isArray(res?.result) && res.result) ||
+    (Array.isArray(res?.banners) && res.banners) ||
+    (Array.isArray(res) && res) ||
+    [];
+
+  return source
+    .map((item: any, index: number) => {
+      const image =
+        item?.image ||
+        item?.image_url ||
+        item?.img ||
+        item?.banner ||
+        item?.photo ||
+        item?.thumbnail ||
+        item?.ads_image ||
+        '';
+
+      const link = item?.link || item?.url || item?.redirect_url || item?.ads_link || '';
+      const title =
+        item?.title ||
+        item?.product_name ||
+        item?.name ||
+        item?.heading ||
+        item?.ads_title ||
+        'Special Offer';
+      const pointsValue = item?.points ?? item?.carpenter_points ?? item?.carpenterPoints;
+      const priceValue = item?.price ?? item?.mrp ?? item?.MRP;
+      const points = pointsValue != null ? String(pointsValue) : undefined;
+      const price = priceValue != null ? String(priceValue) : undefined;
+      const subtitle =
+        item?.subtitle ||
+        item?.description ||
+        item?.details ||
+        item?.ads_description ||
+        '';
+
+      return {
+        id: String(item?.id ?? item?.ads_id ?? index),
+        title: String(title),
+        subtitle: subtitle ? String(subtitle) : undefined,
+        image: image ? String(image) : undefined,
+        link: link ? String(link) : undefined,
+        points,
+        price,
+      };
+    })
+    .filter((item: HomeAdItem) => item.title || item.image);
+}
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [coins, setCoins] = useState<string>('0');
   const [userName, setUserName] = useState<string>('');
+  const [ads, setAds] = useState<HomeAdItem[]>([]);
+  const [adsMessage, setAdsMessage] = useState<string>('');
+
+  const loadHomeData = useCallback(async () => {
+    await loadSession();
+    const s = getSession();
+    const mobile = s?.mobile;
+    if (s?.name) setUserName(s.name);
+    if (!mobile) {
+      setCoins('0');
+      return;
+    }
+
+    try {
+      const res: any = await api.fetchData(String(mobile));
+      const data = res?.data ?? res;
+      const value = data?.Points ?? data?.balance ?? data?.wallet?.balance ?? data?.coins ?? null;
+      if (value != null) setCoins(String(value));
+      if (data?.name) setUserName(data.name);
+    } catch (err: any) {
+      showToast('Failed to fetch data: ' + (err?.message || ''), 'error');
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadHomeData();
+      return undefined;
+    }, [loadHomeData])
+  );
 
   useEffect(() => {
-    const load = async () => {
+    const loadAds = async () => {
       await loadSession();
       const s = getSession();
       const mobile = s?.mobile;
-      if (s?.name) setUserName(s.name);
-      if (!mobile) return;
+      if (!mobile) {
+        setAds([]);
+        setAdsMessage('No ads available');
+        return;
+      }
+
       try {
-        const res: any = await api.fetchData(String(mobile));
-        const data = res?.data ?? res;
-        const value = data?.Points ?? data?.balance ?? data?.wallet?.balance ?? data?.coins ?? null;
-        if (value != null) setCoins(String(value));
-        if (data?.name) setUserName(data.name);
+        const adRes: any = await api.getAds(String(mobile));
+        const normalized = normalizeAdsResponse(adRes);
+
+        if (String(adRes?.status || '').toLowerCase() === 'error') {
+          setAds([]);
+          setAdsMessage(adRes?.message || 'No ads available');
+        } else if (normalized.length === 0) {
+          setAds([]);
+          setAdsMessage('No ads available');
+        } else {
+          setAds(normalized);
+          setAdsMessage('');
+        }
       } catch (err: any) {
-        showToast('Failed to fetch data: ' + (err?.message || ''), 'error');
+        console.log('get_ads failed:', err?.message || err);
+        setAds([]);
+        setAdsMessage('Unable to load ads right now');
       }
     };
-    load();
+    void loadAds();
   }, []);
+
+  const openAdLink = async (url?: string) => {
+    if (!url) return;
+    const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    try {
+      const supported = await Linking.canOpenURL(normalizedUrl);
+      if (!supported) {
+        showToast('Cannot open ad link', 'error');
+        return;
+      }
+      await Linking.openURL(normalizedUrl);
+    } catch {
+      showToast('Unable to open link', 'error');
+    }
+  };
+
+  const formatMrp = (value?: string) => {
+    if (!value) return '-';
+    const trimmed = value.trim();
+    if (!trimmed) return '-';
+    return /^(₹|rs\.?)/i.test(trimmed) ? trimmed : `₹${trimmed}`;
+  };
 
   const tabBarHeight = Platform.OS === 'ios' ? 88 : 70;
   const bottomPadding = tabBarHeight + insets.bottom + 20;
@@ -68,11 +198,11 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {/* Coins Balance Card */}
+      {/* Points Balance Card */}
       <View style={styles.balanceCard}>
         <View style={styles.balanceCardInner}>
           <View>
-            <Text style={styles.balanceLabel}>Available Coins</Text>
+            <Text style={styles.balanceLabel}>Available Points</Text>
             <View style={styles.balanceRow}>
               <Image source={require('@/assets/images/coin.png')} style={styles.coinIcon} contentFit="contain" />
               <Text style={styles.balanceAmount}>{coins}</Text>
@@ -120,6 +250,61 @@ export default function HomeScreen() {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.sectionTitle}>Latest Offers</Text>
+      {ads.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.adsRow}
+        >
+          {ads.map((ad) => (
+            <TouchableOpacity
+              key={ad.id}
+              activeOpacity={0.88}
+              style={styles.adCard}
+              onPress={() => openAdLink(ad.link)}
+            >
+              {ad.image ? (
+                <Image source={{ uri: ad.image }} style={styles.adImage} contentFit="cover" />
+              ) : (
+                <View style={styles.adImageFallback}>
+                  <Ionicons name="megaphone-outline" size={24} color="#8B3F00" />
+                </View>
+              )}
+              <View style={styles.adContent}>
+                <Text style={styles.adTitle} numberOfLines={2}>{ad.title}</Text>
+                {ad.subtitle ? (
+                  <Text style={styles.adSubtitle} numberOfLines={2}>{ad.subtitle}</Text>
+                ) : null}
+                {ad.points || ad.price ? (
+                  <View style={styles.adMetaRow}>
+                    <View style={[styles.adPill, styles.adPointsPill]}>
+                      <Text style={styles.adPillLabel} numberOfLines={1}>Points</Text>
+                      <View style={styles.adPointsRow}>
+                        <Image
+                          source={require('@/assets/images/coin.png')}
+                          style={styles.adPointsIcon}
+                          contentFit="contain"
+                        />
+                        <Text style={[styles.adPillValue, styles.adPointsValue]} numberOfLines={1}>{ad.points ?? '-'}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.adPill}>
+                      <Text style={styles.adPillLabel} numberOfLines={1}>MRP</Text>
+                      <Text style={styles.adPillValue} numberOfLines={1}>{formatMrp(ad.price)}</Text>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={styles.adsEmptyCard}>
+          <Text style={styles.adsEmptyText}>{adsMessage || 'No ads available'}</Text>
+        </View>
+      )}
+
       {/* How it works */}
       <Text style={styles.sectionTitle}>How it works</Text>
       <View style={styles.stepsCard}>
@@ -139,8 +324,8 @@ export default function HomeScreen() {
           </LinearGradient>
           <View style={styles.stepLine} />
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>Earn coins</Text>
-            <Text style={styles.stepDesc}>Coins are credited to your wallet automatically</Text>
+            <Text style={styles.stepTitle}>Earn points</Text>
+            <Text style={styles.stepDesc}>Points are credited to your wallet automatically</Text>
           </View>
         </View>
         <View style={[styles.stepRow, { marginBottom: 0 }]}>
@@ -150,7 +335,7 @@ export default function HomeScreen() {
           <View style={[styles.stepLine, { opacity: 0 }]} />
           <View style={styles.stepContent}>
             <Text style={styles.stepTitle}>Redeem rewards</Text>
-            <Text style={styles.stepDesc}>Use your coins to get cashback via UPI transfer</Text>
+            <Text style={styles.stepDesc}>Use your points to get cashback via UPI transfer</Text>
           </View>
         </View>
       </View>
@@ -269,4 +454,55 @@ const styles = StyleSheet.create({
   stepContent: { flex: 1, paddingTop: 4 },
   stepTitle: { fontSize: 15, fontWeight: '600', color: '#5B3434', marginBottom: 3 },
   stepDesc: { fontSize: 13, color: '#8B3F00', lineHeight: 18, opacity: 0.8 },
+
+  // Ads
+  adsRow: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
+  adCard: {
+    width: 272,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  adImage: { width: '100%', height: 132 },
+  adImageFallback: {
+    width: '100%',
+    height: 132,
+    backgroundColor: '#FFF5E6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  adContent: { padding: 12 },
+  adTitle: { fontSize: 15, fontWeight: '700', color: '#5B3434' },
+  adSubtitle: { fontSize: 12, color: '#8B3F00', marginTop: 4, lineHeight: 17 },
+  adMetaRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  adPill: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: '#FFF7ED',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 9,
+  },
+  adPointsPill: {
+    backgroundColor: '#FFF2E0',
+  },
+  adPillLabel: { fontSize: 10, color: '#8B3F00', fontWeight: '700' },
+  adPillValue: { fontSize: 12, color: '#5B3434', fontWeight: '800', marginTop: 2 },
+  adPointsRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  adPointsIcon: { width: 14, height: 14 },
+  adPointsValue: { color: '#E78600', marginTop: 0 },
+  adsEmptyCard: {
+    marginHorizontal: 16,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  adsEmptyText: { color: '#8B3F00', fontSize: 13, textAlign: 'center' },
 });

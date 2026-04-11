@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,6 +15,39 @@ export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const [balance, setBalance] = useState<string>('0');
   const [transactions, setTransactions] = useState<any[]>([]);
+
+  const orderedTransactions = useMemo(() => {
+    const parseTimestamp = (tx: any): number => {
+      const candidate =
+        tx?.payment_date ??
+        tx?.request_date ??
+        tx?.date ??
+        tx?.created_at ??
+        tx?.createdAt ??
+        null;
+
+      if (!candidate) return 0;
+      const value = String(candidate).trim();
+      if (!value) return 0;
+
+      const ms = Date.parse(value);
+      return Number.isNaN(ms) ? 0 : ms;
+    };
+
+    const sorted = [...transactions].sort((a, b) => {
+      const aTime = parseTimestamp(a);
+      const bTime = parseTimestamp(b);
+
+      if (aTime && bTime) return bTime - aTime;
+      if (aTime && !bTime) return -1;
+      if (!aTime && bTime) return 1;
+      return 0;
+    });
+
+    // If no parseable dates exist, keep latest-first by reversing incoming order.
+    const hasAnyTimestamp = sorted.some((tx) => parseTimestamp(tx) > 0);
+    return hasAnyTimestamp ? sorted : [...transactions].reverse();
+  }, [transactions]);
 
   useEffect(() => {
     const load = async () => {
@@ -129,14 +162,14 @@ export default function WalletScreen() {
         <Text style={styles.headerTitle}>Wallet</Text>
       </LinearGradient>
       <ScrollView contentContainerStyle={[styles.container, { paddingBottom: (Platform.OS === 'ios' ? 88 : 70) + insets.bottom + 20 }]}>
-        <Text style={styles.sectionTitle}>Coins and purchase</Text>
+        <Text style={styles.sectionTitle}>Points and purchases</Text>
         <View style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>Total Balance</Text>
           <Text style={styles.balanceAmount}>{balance}</Text>
           <View style={styles.balanceRow}>
             <View style={styles.coinsLeft}>
               <Text style={styles.coinsEmoji}>🪙</Text>
-              <Text style={styles.coinsLabel}>Coins Available</Text>
+              <Text style={styles.coinsLabel}>Points Available</Text>
             </View>
             <TouchableOpacity style={styles.redeemBtn} onPress={() => router.push('/redeem')}>
               <Text style={styles.redeemText}>Redeem</Text>
@@ -144,8 +177,8 @@ export default function WalletScreen() {
           </View>
         </View>
         <Text style={styles.txTitle}>Transactions</Text>
-        {transactions.length > 0 ? (
-          transactions.map((t, idx) => {
+        {orderedTransactions.length > 0 ? (
+          orderedTransactions.map((t, idx) => {
             // Handle different transaction types
             // Check for both uppercase and lowercase field names
             const status = t?.status ?? t?.Status;
@@ -187,7 +220,7 @@ export default function WalletScreen() {
                 <View style={styles.amountContainer}>
                   {!isPositive && <Text style={styles.coinIcon}>🪙</Text>}
                   <Text style={[styles.txAmount, !isPositive && styles.txAmountRedemption]}>
-                    {isPositive ? '+' : ''}{amount} coins
+                    {isPositive ? '+' : ''}{amount} points
                   </Text>
                 </View>
               </View>

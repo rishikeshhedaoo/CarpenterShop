@@ -127,7 +127,7 @@ export default function ProfileScreen() {
               <Text style={styles.balanceEmoji}>🪙</Text>
               <View>
                 <Text style={styles.balanceLabel}>Available Balance</Text>
-                <Text style={styles.balanceAmount}>{userData?.balance} coins</Text>
+                <Text style={styles.balanceAmount}>{userData?.balance} points</Text>
               </View>
             </View>
           </View>

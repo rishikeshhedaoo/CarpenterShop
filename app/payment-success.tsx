@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import {
     Animated,
@@ -16,7 +16,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PaymentSuccess() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ points?: string | string[] }>();
   const { width: winWidth, height: winHeight } = useWindowDimensions();
+
+  const pointsParam =
+    typeof params.points === 'string'
+      ? params.points.trim()
+      : Array.isArray(params.points)
+        ? String(params.points[0] ?? '').trim()
+        : '';
+  const awardedPoints = /^\d+$/.test(pointsParam) ? pointsParam : null;
 
   const scale = useRef(new Animated.Value(0.6)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -109,11 +118,17 @@ export default function PaymentSuccess() {
           <Text style={[styles.subtitle, isSmall && styles.subtitleSmall]}>
             Your scan was successful
           </Text>
-          <View style={styles.coinsRow}>
-            <Text style={styles.coinEmoji}>🪙</Text>
-            <Text style={[styles.coinsVal, isSmall && styles.coinsValSmall]}>+100</Text>
-            <Text style={[styles.coinsLabel, isSmall && styles.coinsLabelSmall]}> coins added</Text>
-          </View>
+          {awardedPoints ? (
+            <View style={styles.coinsRow}>
+              <Text style={styles.coinEmoji}>🪙</Text>
+              <Text style={[styles.coinsVal, isSmall && styles.coinsValSmall]}>+{awardedPoints}</Text>
+              <Text style={[styles.coinsLabel, isSmall && styles.coinsLabelSmall]}> points added</Text>
+            </View>
+          ) : (
+            <Text style={[styles.walletUpdatedText, isSmall && styles.walletUpdatedTextSmall]}>
+              Wallet balance refreshed from server
+            </Text>
+          )}
         </Animated.View>
 
         <Animated.View
@@ -243,6 +258,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   coinsLabelSmall: { fontSize: 14 },
+  walletUpdatedText: {
+    fontSize: 15,
+    color: '#374151',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  walletUpdatedTextSmall: { fontSize: 14 },
   ctaWrap: {
     width: '100%',
     alignSelf: 'center',

@@ -1,4 +1,4 @@
-const API_URL = 'https://profitspot.in/hardware/api/receive';
+const API_URL = 'https://grippo.org.in/api/receive';
 
 type AnyObj = { [k: string]: any };
 
@@ -135,6 +135,10 @@ export async function updateUpiId(data: { mobile: string; otp: string; upi_id: s
   return sendAction({ action: 'updated', mobile: data.mobile, otp: data.otp, upi_id: data.upi_id });
 }
 
+export async function getAds(mobile: string) {
+  return sendAction({ action: 'get_ads', mobile });
+}
+
 export default {
   sendAction,
   register,
@@ -149,4 +153,5 @@ export default {
   allTransactions,
   updateProfile,
   updateUpiId,
+  getAds,
 };
