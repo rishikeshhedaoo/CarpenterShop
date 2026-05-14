@@ -66,7 +66,7 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
           contentFit="contain"
           cachePolicy="memory-disk"
         />
-        <Text style={styles.appName}>KSHITIJ ENTERPRISES</Text>
+        <Text style={styles.appName}>GRIPPOBY KSHITIJ</Text>
       </Animated.View>
     </View>
   );

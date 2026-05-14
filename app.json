@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kshitij Enterprises",
+    "name": "Grippoby Kshitij",
     "slug": "Carpentershop",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": true,
-      "package": "com.rishicaster.KshitijEnterprises"
+      "package": "com.rishicaster.grippobykshitij"
     },
     "web": {
       "output": "static",
@@ -48,7 +48,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "ef0444fd-e530-4700-aaa4-ce0073101e7b"
+        "projectId": "a46609db-2240-46a7-826b-c4d5b406e560"
       }
     }
   }
